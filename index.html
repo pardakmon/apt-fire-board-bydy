@@ -3561,7 +3561,10 @@ ${inputSection}
    - sensoryNotes: 특이 냄새(유류, 플라스틱, 전기 탄내), 연기 색깔, 차단기 트립·가연물 상태
    - weather: 현장 날씨·기온·바람 등 기상 메모
    - etcNotes: 민간인 초기진화, 의소대·경찰·한전 등 유관기관 참석, 기타 특이사항
-7. stamp는 "오인"이면 "oin", "초진"이면 "chojin", "완진"이면 "wanjin", 해당 없으면 null로 하세요.
+7. stamp는 시간 지정 없이 "오인/초진/완진"만 말했을 때 각각 "oin", "chojin", "wanjin"으로 적고, 해당 없으면 null로 하세요.
+   - 만약 "오인 13시 40분", "초진 오후 2시 5분", "완진 14:20", "전기차단 13시 35분", "가스차단 13시 42분"처럼 시간이 함께 언급되면 24시간제 "HH:MM" 형식 문자열로 각 시간 필드(oinTime, chojinTime, wanjinTime, elecTime, gasTime)에 넣으세요.
+   - 오전에 "오전 9시 5분"이면 "09:05", 오후에 "오후 2시 10분"이면 "14:10"으로 변환하세요. 시간이 언급되지 않았으면 반드시 null로 두세요.
+   - 전기차단/가스차단 시간이 언급되면 elec 또는 gas도 함께 true로 설정하세요.
 8. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 정리하세요.
 
 [출력 JSON 스키마]
@@ -3593,8 +3596,13 @@ ${inputSection}
   ],
   "globalUpdates": {
     "elec": true/false/null,
+    "elecTime": "HH:MM 또는 null",
     "gas": true/false/null,
+    "gasTime": "HH:MM 또는 null",
     "stamp": "oin" | "chojin" | "wanjin" | null,
+    "oinTime": "HH:MM 또는 null",
+    "chojinTime": "HH:MM 또는 null",
+    "wanjinTime": "HH:MM 또는 null",
     "addStandbyTeams": ["구로R"]
   },
   "fieldNotesUpdates": {
@@ -3666,13 +3674,19 @@ function renderAiPreview(data) {
   });
 
   const g = data.globalUpdates || {};
-  if (g.elec === true) lines.push('• ⚡ <b>전기차단 완료</b>');
+  if (g.elec === true) lines.push(`• ⚡ <b>전기차단 완료</b> (${g.elecTime || '현재 시간'})`);
   if (g.elec === false) lines.push('• ⚡ <b>전기차단 해제</b>');
-  if (g.gas === true) lines.push('• 💨 <b>가스차단 완료</b>');
+  if (g.gas === true) lines.push(`• 💨 <b>가스차단 완료</b> (${g.gasTime || '현재 시간'})`);
   if (g.gas === false) lines.push('• 💨 <b>가스차단 해제</b>');
+  if (g.oinTime) lines.push(`• ⏱️ <b>오인</b> (${g.oinTime})`);
+  if (g.chojinTime) lines.push(`• ⏱️ <b>초진</b> (${g.chojinTime})`);
+  if (g.wanjinTime) lines.push(`• ⏱️ <b>완진</b> (${g.wanjinTime})`);
   if (g.stamp) {
     const mapLabel = { oin: '오인', chojin: '초진', wanjin: '완진' };
-    lines.push(`• ⏱️ <b>${mapLabel[g.stamp] || g.stamp}</b> 현재 시간 기록`);
+    const hasSpecific = (g.stamp === 'oin' && g.oinTime) || (g.stamp === 'chojin' && g.chojinTime) || (g.stamp === 'wanjin' && g.wanjinTime);
+    if (!hasSpecific) {
+      lines.push(`• ⏱️ <b>${mapLabel[g.stamp] || g.stamp}</b> (현재 시간 기록)`);
+    }
   }
   if (g.addStandbyTeams?.length) {
     lines.push(`• 🅿️ <b>직전대기 추가</b>: ${g.addStandbyTeams.join(', ')}`);
@@ -3768,16 +3782,35 @@ function applyVoiceUpdates() {
   });
 
   const g = pendingAiResult.globalUpdates || {};
+  const validTimeOr = (t) => (/^\d{2}:\d{2}$/.test(String(t || '').trim()) ? String(t).trim() : timeStr);
+
   if (g.elec !== null && g.elec !== undefined) {
-    elecData = { status: Boolean(g.elec), updateTime: g.elec ? timeStr : '', updateBy: g.elec ? currentRole : '' };
+    elecData = { status: Boolean(g.elec), updateTime: g.elec ? validTimeOr(g.elecTime) : '', updateBy: g.elec ? currentRole : '' };
     updateUtilityButtons();
   }
   if (g.gas !== null && g.gas !== undefined) {
-    gasData = { status: Boolean(g.gas), updateTime: g.gas ? timeStr : '', updateBy: g.gas ? currentRole : '' };
+    gasData = { status: Boolean(g.gas), updateTime: g.gas ? validTimeOr(g.gasTime) : '', updateBy: g.gas ? currentRole : '' };
     updateUtilityButtons();
   }
-  if (g.stamp && ['oin', 'chojin', 'wanjin'].includes(g.stamp)) {
+
+  let stampUpdated = false;
+  if (g.oinTime && /^\d{2}:\d{2}$/.test(String(g.oinTime).trim())) {
+    timeRecords.oin = String(g.oinTime).trim();
+    stampUpdated = true;
+  }
+  if (g.chojinTime && /^\d{2}:\d{2}$/.test(String(g.chojinTime).trim())) {
+    timeRecords.chojin = String(g.chojinTime).trim();
+    stampUpdated = true;
+  }
+  if (g.wanjinTime && /^\d{2}:\d{2}$/.test(String(g.wanjinTime).trim())) {
+    timeRecords.wanjin = String(g.wanjinTime).trim();
+    stampUpdated = true;
+  }
+  if (g.stamp && ['oin', 'chojin', 'wanjin'].includes(g.stamp) && !g[g.stamp + 'Time']) {
     timeRecords[g.stamp] = timeStr;
+    stampUpdated = true;
+  }
+  if (stampUpdated) {
     renderTimeButtons();
   }
   if (Array.isArray(g.addStandbyTeams) && g.addStandbyTeams.length) {
