@@ -518,7 +518,25 @@
     .report-export-grid { grid-template-columns: 1fr; }
   }
   @media print { #btnVoiceAI { display: none !important; } }
-  
+
+  /* === 여기부터 추가 (보고서 보관함 스타일) === */
+  .archive-modal { width: 96vw !important; max-width: 640px !important; padding: 20px !important; }
+  .archive-search-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .archive-search-row input { flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13.5px; }
+  .archive-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; transition: border-color 0.2s; }
+  .archive-card:hover { border-color: #93c5fd; }
+  .archive-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .archive-card-title { font-size: 14.5px; font-weight: 800; color: var(--navy); word-break: keep-all; }
+  .archive-card-meta { font-size: 11.5px; color: #64748b; font-weight: 600; margin-bottom: 6px; line-height: 1.45; }
+  .archive-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .archive-badge { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #e2e8f0; color: #334155; }
+  .archive-badge.origin { background: #fee2e2; color: #b91c1c; }
+  .archive-badge.soot { background: #fef3c7; color: #92400e; }
+  .archive-badge.evac { background: #dcfce7; color: #15803d; }
+  .archive-badge.backup { background: #e0f2fe; color: #0369a1; }
+  .archive-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .report-archive-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+  /* === 여기까지 추가 === */
 </style>
 </head>
 <body>
@@ -810,6 +828,7 @@
       <div class="row" style="margin-top:16px;">
         <button type="button" onclick="generateBoard()">표 생성 (현황판으로 이동)</button>
         <button type="button" class="secondary" id="backToBoardBtn" style="display:none;" onclick="showBoardScreen()">← 현황판으로 돌아가기(재생성 없이)</button>
+        <button type="button" class="secondary" id="btnOpenArchiveSetup" onclick="openArchiveModal()" style="border:1px solid #cbd5e1; font-weight:700;">📚 보고서 보관함</button>
       </div>
     </div>
     <div class="credit-line" onclick="triggerEasterEgg()" style="cursor:pointer; user-select:none; -webkit-user-select:none;">제작 영등포소방서 화재조사 2팀</div>
@@ -819,6 +838,7 @@
     
     <div class="board-topbar">
       <button type="button" class="secondary" id="btnBackToSetup" onclick="showSetupScreen()">← 설정으로 돌아가기</button>
+      <button type="button" class="secondary" id="btnOpenArchive" onclick="openArchiveModal()" style="display:none; color:var(--navy); border:1px solid #cbd5e1; font-weight:800; background:#fff;">📚 보고서 보관함</button>
 
       <button type="button" class="secondary" id="btnAdminApproval" onclick="openApprovalModal()" style="display:none; color:#0284c7; border-color:#bae6fd; font-weight:800; background:#f0f9ff;">
         👥 대원 승인 관리 <span id="pendingBadge" style="background:#ef4444; color:#fff; font-size:11px; padding:2px 7px; border-radius:10px; margin-left:4px; display:none;">0</span>
@@ -1040,6 +1060,14 @@
             ※ [확인 필요]로 표시된 항목은 복귀 후 정밀 감식·사진 대조를 거쳐 채워 넣으시면 됩니다. 위에서 수정한 내용 그대로 출력됩니다.
           </div>
 
+          <div class="report-archive-bar" id="reportArchiveBar">
+            <span id="reportArchiveStateText" style="font-size:12px; font-weight:700; color:#15803d;">☁️ Firebase 보관함에 영구 저장할 수 있습니다.</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="small" id="btnSaveArchive" onclick="saveCurrentReportToArchive(false)" style="background:#15803d; color:#fff; font-weight:800;">💾 보관함에 저장</button>
+              <button type="button" class="small secondary" id="btnSaveArchiveNew" onclick="saveCurrentReportToArchive(true)" style="display:none; border:1px solid #86efac; color:#15803d; font-weight:800;">+ 새 기록으로 저장</button>
+            </div>
+          </div>
+
           <div class="report-export-grid">
             <button type="button" onclick="copyFormattedReport()" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; font-size:13px; padding:12px 8px; font-weight:800;">
               📋 서식 복사 (한글 붙여넣기)
@@ -1053,6 +1081,25 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- 🌟 [추가] Firebase 보고서 보관함 모달 -->
+<div id="archiveOverlay" class="overlay" style="display:none; z-index:35500;" onclick="if(event.target===this) closeArchiveModal()" data-html2canvas-ignore="true">
+  <div class="modal archive-modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--navy); padding-bottom:10px; margin-bottom:12px;">
+      <h3 style="margin:0; font-size:17px; color:var(--navy); font-weight:800;">📚 화재조사 보고서 보관함 <span id="archiveTotalCount" style="color:#0284c7; font-size:14px;">(0건)</span></h3>
+      <button type="button" class="small secondary" onclick="closeArchiveModal()">닫기</button>
+    </div>
+
+    <div class="archive-search-row">
+      <input type="text" id="archiveSearchInput" placeholder="건물명, 날짜, 발화호실, 작성자 검색..." oninput="renderArchiveList()">
+      <button type="button" class="small" onclick="downloadArchiveCsv()" style="background:#0f766e; color:#fff; font-weight:800; white-space:nowrap;">📊 사건 대장(CSV)</button>
+    </div>
+
+    <div id="archiveListContainer" style="max-height:58vh; overflow-y:auto;">
+      <div style="text-align:center; padding:30px 0; color:#94a3b8; font-weight:600;">보관함을 불러오는 중...</div>
     </div>
   </div>
 </div>
@@ -1102,11 +1149,19 @@ if (!firebase.apps.length) {
 const auth = firebase.auth();
 const db = firebase.database();
 const dbRef = db.ref('apt_evac_board_v1'); 
+const reportsIndexRef = db.ref('apt_reports_index');
+const reportsDetailRef = db.ref('apt_reports_detail');
 
 let floors = []; 
 let isInitialLoad = true; 
 let isReadOnly = false;
 let isSigningUp = false;
+let isAdminUser = false;
+let currentUserUid = '';
+let currentArchiveId = null;
+let activeArchivedReport = null;
+let isCurrentBoardArchived = false;
+let archiveIndexCache = [];
 
 let isListening = false;
 let currentRole = "알수없음";
@@ -1193,8 +1248,11 @@ auth.onAuthStateChanged(user => {
         return;
       }
 
+      currentUserUid = user.uid;
+      isAdminUser = !!(userData && userData.role === 'admin');
+
       const btnAdmin = document.getElementById('btnAdminApproval');
-      if (userData && userData.role === 'admin') {
+      if (isAdminUser) {
         if (btnAdmin) btnAdmin.style.display = 'inline-block';
         listenPendingUsers(); // 대기 인원수 실시간 감시 시작
       } else {
@@ -1211,6 +1269,10 @@ auth.onAuthStateChanged(user => {
       document.getElementById('btnLoginFromView').style.display = 'none';
       document.getElementById('btnBackToSetup').style.display = 'inline-block';
       document.getElementById('btnResetDB').style.display = 'inline-block';
+      const btnArch = document.getElementById('btnOpenArchive');
+      if (btnArch) btnArch.style.display = 'inline-block';
+      const btnVoice = document.getElementById('btnVoiceAI');
+      if (btnVoice) btnVoice.style.display = 'flex';
       
       startDatabaseListener();
     }).catch(err => {
@@ -1365,6 +1427,10 @@ function enterViewMode() {
   document.getElementById('btnLoginFromView').style.display = 'inline-block';
   document.getElementById('btnBackToSetup').style.display = 'none';
   document.getElementById('btnResetDB').style.display = 'none';
+  const btnArch = document.getElementById('btnOpenArchive');
+  if (btnArch) btnArch.style.display = 'none';
+  const btnVoice = document.getElementById('btnVoiceAI');
+  if (btnVoice) btnVoice.style.display = 'none';
   
   startDatabaseListener();
 }
@@ -1617,9 +1683,23 @@ function startDatabaseListener() {
   });
 }
 
-function resetAll(){
+async function resetAll(){
   if(isReadOnly) return;
-  if(!confirm('데이터를 모두 지우고 초기화할까요?')) return;
+  if(!confirm('현재 현황판 데이터를 모두 지우고 초기화할까요?')) return;
+
+  if (floors.length > 0 && !isCurrentBoardArchived) {
+    const wantBackup = confirm(
+      '초기화 전 현재 현황판·타임라인·휘발성 팩트 기록을 [보고서 보관함]에 자동 백업할까요?\n\n' +
+      '· 확인: 보관함에 자동 백업 후 초기화\n' +
+      '· 취소: 백업 없이 즉시 초기화'
+    );
+    if (wantBackup) {
+      const ok = await quickArchiveBeforeReset();
+      if (!ok) {
+        if (!confirm('자동 백업에 실패했습니다. 그래도 초기화를 진행할까요?')) return;
+      }
+    }
+  }
   dbRef.remove().then(() => { location.reload(); });
 }
 
@@ -3737,8 +3817,13 @@ function openAiReportModal() {
   if (!floors || floors.length === 0) {
     return alert("먼저 현황판 표를 생성해주세요.");
   }
+  activeArchivedReport = null;
+  currentArchiveId = null;
   syncFieldNotesToModal();
-  document.getElementById('reportOverlay').style.display = 'flex';
+  updateReportArchiveBarUI();
+  const repOv = document.getElementById('reportOverlay');
+  if (repOv && repOv.parentElement !== document.body) document.body.appendChild(repOv);
+  repOv.style.display = 'flex';
 }
 
 function closeAiReportModal() {
@@ -4075,7 +4160,7 @@ ${JSON.stringify(payload)}
 
 // 서울소방 서식 1 HTML 조립 (서식 복사 & 인쇄/PDF 공용)
 function buildReportHtml(includeImageForPrint = false) {
-  const stats = collectBoardReportStats();
+  const stats = getActiveReportStats();
   const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재현장 조사서`;
   const s1 = document.getElementById('repSec1').value.trim();
   const s2 = document.getElementById('repSec2').value.trim();
@@ -4284,7 +4369,7 @@ async function downloadDocxReport() {
       ImageRun, AlignmentType, WidthType, BorderStyle, ShadingType, PageBreak
     } = window.docx;
 
-    const stats = collectBoardReportStats();
+    const stats = getActiveReportStats();
     const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재현장 조사서`;
     const nowStr = getDefaultTimeStr();
     const dateDot = `'${nowStr.slice(2, 10).replace(/-/g, '.')}.`;
@@ -4585,7 +4670,550 @@ function printAiReport() {
   `);
   printWin.document.close();
 }
-  
+
+// ==========================================
+// 🌟 [3단계] Firebase 보고서 보관함 (저장 · 수정 · 검색 · 복원 · CSV 대장)
+// ==========================================
+function normalizeReportStats(s) {
+  const src = s || {};
+  const toArr = (v) => Array.isArray(v) ? v : (v ? Object.values(v) : []);
+  return {
+    bldg: src.bldg || '○○아파트 ○○○동',
+    dTime: src.dTime || '[확인 필요]',
+    totalUnits: Number(src.totalUnits) || 0,
+    searchCompleted: Number(src.searchCompleted) || 0,
+    searchRate: Number(src.searchRate) || 0,
+    totalRescue: Number(src.totalRescue) || 0,
+    totalEvac: Number(src.totalEvac) || 0,
+    totalClear: Number(src.totalClear) || 0,
+    totalEvacuated: Number(src.totalEvacuated) || 0,
+    origins: toArr(src.origins),
+    spreads: toArr(src.spreads),
+    sootHeavy: toArr(src.sootHeavy),
+    sootLight: toArr(src.sootLight),
+    lockedUnits: toArr(src.lockedUnits),
+    memos: toArr(src.memos),
+    rescueList: toArr(src.rescueList),
+    evacList: toArr(src.evacList),
+    clearList: toArr(src.clearList),
+    floorRows: toArr(src.floorRows),
+    affectedUnits: toArr(src.affectedUnits),
+    deployedTeamsList: toArr(src.deployedTeamsList),
+    milestones: src.milestones || '[확인 필요]',
+    elecStr: src.elecStr || '미차단',
+    gasStr: src.gasStr || '미차단',
+    standbyStr: src.standbyStr || '없음'
+  };
+}
+
+function getActiveReportStats() {
+  if (activeArchivedReport && activeArchivedReport.stats) {
+    return normalizeReportStats(activeArchivedReport.stats);
+  }
+  return collectBoardReportStats();
+}
+
+function updateReportArchiveBarUI() {
+  const bar = document.getElementById('reportArchiveBar');
+  const txt = document.getElementById('reportArchiveStateText');
+  const btnSave = document.getElementById('btnSaveArchive');
+  const btnNew = document.getElementById('btnSaveArchiveNew');
+  if (!bar) return;
+
+  if (isReadOnly) {
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = 'flex';
+  if (currentArchiveId) {
+    txt.textContent = `📂 보관함 기록 열람 중 (수정 후 덮어쓰기 가능)`;
+    btnSave.textContent = '💾 변경내용 덮어쓰기';
+    btnNew.style.display = 'inline-block';
+  } else {
+    txt.textContent = '☁️ Firebase 보관함에 영구 저장할 수 있습니다.';
+    btnSave.textContent = '💾 보관함에 저장';
+    btnNew.style.display = 'none';
+  }
+}
+
+// 단면도 이미지를 보관함 저장용 경량 JPEG(최대 1200px, 품질 0.72)로 압축
+function compressDiagramToJpeg(imgObj) {
+  return new Promise((resolve) => {
+    if (!imgObj || !imgObj.dataUrl) return resolve(null);
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1200;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxW) {
+        h = Math.round(h * (maxW / w));
+        w = maxW;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.72), width: w, height: h });
+    };
+    img.onerror = () => resolve(null);
+    img.src = imgObj.dataUrl;
+  });
+}
+
+function makeArchiveId() {
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+  const rand = Math.random().toString(36).slice(2, 6);
+  return `rep_${stamp}_${rand}`;
+}
+
+async function saveCurrentReportToArchive(forceNew = false) {
+  if (isReadOnly) return alert('👀 관전 모드에서는 보관함에 저장할 수 없습니다.');
+
+  const btn = document.getElementById('btnSaveArchive');
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 저장 중...'; }
+
+  try {
+    saveFieldNotesFromModal(false);
+    const stats = getActiveReportStats();
+    const isUpdate = !forceNew && Boolean(currentArchiveId);
+    const reportId = isUpdate ? currentArchiveId : makeArchiveId();
+    const nowStr = getDefaultTimeStr();
+    const nowIso = new Date().toISOString();
+
+    const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재현장 조사서`;
+    const sections = {
+      sec1: document.getElementById('repSec1').value || '',
+      sec2: document.getElementById('repSec2').value || '',
+      sec3: document.getElementById('repSec3').value || '',
+      sec4: document.getElementById('repSec4').value || '',
+      sec5: document.getElementById('repSec5').value || '',
+      sec6: document.getElementById('repSec6').value || ''
+    };
+
+    // 단면도 압축 (이미지가 체크되어 있으면 경량 JPEG 저장)
+    let savedDiagram = null;
+    if (document.getElementById('chkIncludeDiagram')?.checked && reportDiagramImg) {
+      savedDiagram = await compressDiagramToJpeg(reportDiagramImg);
+    }
+
+    // 현재 현황판 스냅샷 & 타임라인 (보관함 열람 중 수정이면 기존 스냅샷 유지)
+    let boardSnapshot = null;
+    let logsSnapshot = [];
+    if (activeArchivedReport && activeArchivedReport.boardSnapshot) {
+      boardSnapshot = activeArchivedReport.boardSnapshot;
+      logsSnapshot = activeArchivedReport.logs || [];
+    } else {
+      boardSnapshot = {
+        bldgName: document.getElementById('bldgName').value || '',
+        dispatchTime: document.getElementById('dispatchTime').value || '',
+        topFloor: document.getElementById('topFloor').value || '12',
+        botFloor: document.getElementById('botFloor').value || '1',
+        skip4Floor: document.getElementById('skip4Floor').value || 'none',
+        unitPattern: document.getElementById('unitPattern').value || '01,02,03,04',
+        unitsCount: document.getElementById('unitsCount').value || '4',
+        floors: floors,
+        elec: elecData,
+        gas: gasData,
+        timeRecords: timeRecords,
+        standbyTeams: standbyTeams,
+        fieldNotes: fieldNotes
+      };
+      try {
+        const snap = await dbRef.child('logs').once('value');
+        if (snap.val()) logsSnapshot = Object.values(snap.val());
+      } catch (e) {}
+    }
+
+    const indexEntry = {
+      id: reportId,
+      title,
+      bldgName: stats.bldg,
+      dispatchTime: stats.dTime,
+      milestones: stats.milestones,
+      origins: stats.origins.join(', ') || '미상',
+      spreads: stats.spreads.join(', ') || '-',
+      sootHeavy: stats.sootHeavy.join(', ') || '-',
+      sootLight: stats.sootLight.join(', ') || '-',
+      sootCount: stats.sootHeavy.length + stats.sootLight.length,
+      totalEvacuated: stats.totalEvacuated,
+      totalRescue: stats.totalRescue,
+      totalEvac: stats.totalEvac,
+      totalClear: stats.totalClear,
+      searchRate: stats.searchRate,
+      elecStr: stats.elecStr,
+      gasStr: stats.gasStr,
+      authorRole: currentRole,
+      authorUid: currentUserUid,
+      isAutoBackup: false,
+      savedAt: nowIso,
+      savedAtStr: nowStr
+    };
+
+    const detailEntry = {
+      id: reportId,
+      title,
+      authorRole: currentRole,
+      authorUid: currentUserUid,
+      savedAt: nowIso,
+      savedAtStr: nowStr,
+      stats,
+      weatherTable: reportWeatherTable,
+      fieldNotes,
+      sections,
+      diagram: savedDiagram,
+      boardSnapshot,
+      logs: logsSnapshot
+    };
+
+    await Promise.all([
+      reportsIndexRef.child(reportId).set(indexEntry),
+      reportsDetailRef.child(reportId).set(detailEntry)
+    ]);
+
+    currentArchiveId = reportId;
+    activeArchivedReport = detailEntry;
+    isCurrentBoardArchived = true;
+    updateReportArchiveBarUI();
+    writeLog('보고서 보관함 저장', `[${title}] ${isUpdate ? '수정 저장' : '신규 저장'}`);
+
+    alert(`✅ 보고서 보관함에 ${isUpdate ? '수정 저장' : '저장'}되었습니다!\n상단 [📚 보고서 보관함]에서 언제든 다시 열람·수정할 수 있습니다.`);
+  } catch (err) {
+    console.error('보관함 저장 실패:', err);
+    alert('❌ 보관함 저장에 실패했습니다.\n(' + err.message + ')');
+  } finally {
+    if (btn) { btn.disabled = false; updateReportArchiveBarUI(); }
+  }
+}
+
+// 초기화(DB 삭제) 직전 원터치 자동 백업
+async function quickArchiveBeforeReset() {
+  try {
+    const stats = collectBoardReportStats();
+    const reportId = makeArchiveId();
+    const nowStr = getDefaultTimeStr();
+    const nowIso = new Date().toISOString();
+    const rawDiagram = await captureBoardForReport();
+    const savedDiagram = rawDiagram ? await compressDiagramToJpeg(rawDiagram) : null;
+
+    let logsSnapshot = [];
+    try {
+      const snap = await dbRef.child('logs').once('value');
+      if (snap.val()) logsSnapshot = Object.values(snap.val());
+    } catch (e) {}
+
+    const title = `[자동백업] ${stats.bldg} 화재현황`;
+    const boardSnapshot = {
+      bldgName: document.getElementById('bldgName').value || '',
+      dispatchTime: document.getElementById('dispatchTime').value || '',
+      topFloor: document.getElementById('topFloor').value || '12',
+      botFloor: document.getElementById('botFloor').value || '1',
+      skip4Floor: document.getElementById('skip4Floor').value || 'none',
+      unitPattern: document.getElementById('unitPattern').value || '01,02,03,04',
+      unitsCount: document.getElementById('unitsCount').value || '4',
+      floors: floors,
+      elec: elecData,
+      gas: gasData,
+      timeRecords: timeRecords,
+      standbyTeams: standbyTeams,
+      fieldNotes: fieldNotes
+    };
+
+    const indexEntry = {
+      id: reportId,
+      title,
+      bldgName: stats.bldg,
+      dispatchTime: stats.dTime,
+      milestones: stats.milestones,
+      origins: stats.origins.join(', ') || '미상',
+      spreads: stats.spreads.join(', ') || '-',
+      sootHeavy: stats.sootHeavy.join(', ') || '-',
+      sootLight: stats.sootLight.join(', ') || '-',
+      sootCount: stats.sootHeavy.length + stats.sootLight.length,
+      totalEvacuated: stats.totalEvacuated,
+      totalRescue: stats.totalRescue,
+      totalEvac: stats.totalEvac,
+      totalClear: stats.totalClear,
+      searchRate: stats.searchRate,
+      elecStr: stats.elecStr,
+      gasStr: stats.gasStr,
+      authorRole: currentRole,
+      authorUid: currentUserUid,
+      isAutoBackup: true,
+      savedAt: nowIso,
+      savedAtStr: nowStr
+    };
+
+    const detailEntry = {
+      id: reportId,
+      title,
+      authorRole: currentRole,
+      authorUid: currentUserUid,
+      savedAt: nowIso,
+      savedAtStr: nowStr,
+      stats,
+      weatherTable: reportWeatherTable,
+      fieldNotes,
+      sections: {
+        sec1: `[자동백업] 초기화 전 현황판 스냅샷입니다.\n· 대상물: ${stats.bldg}\n· 신고접수: ${stats.dTime}\n· 진압경과: ${stats.milestones}\n· 발화지점: ${stats.origins.join(', ') || '미상'}`,
+        sec2: '※ [현황판 복원] 후 [✨ 서식 1 초안 생성]을 누르면 전체 AI 보고서를 생성할 수 있습니다.',
+        sec3: `· 총 대피 ${stats.totalEvacuated}명 (구조 ${stats.totalRescue}, 자력 ${stats.totalEvac}) / 자택대기 ${stats.totalClear}명\n· 인명검색 완료율: ${stats.searchRate}%`,
+        sec4: `· 연소확대: ${stats.spreads.join(', ') || '없음'}\n· 그을음(심함): ${stats.sootHeavy.join(', ') || '없음'} / 그을음(경미): ${stats.sootLight.join(', ') || '없음'}`,
+        sec5: '[확인 필요]',
+        sec6: '[확인 필요]'
+      },
+      diagram: savedDiagram,
+      boardSnapshot,
+      logs: logsSnapshot
+    };
+
+    await Promise.all([
+      reportsIndexRef.child(reportId).set(indexEntry),
+      reportsDetailRef.child(reportId).set(detailEntry)
+    ]);
+    isCurrentBoardArchived = true;
+    return true;
+  } catch (err) {
+    console.error('자동 백업 실패:', err);
+    return false;
+  }
+}
+
+function openArchiveModal() {
+  if (isReadOnly) {
+    return alert('👀 관전 모드에서는 보고서 보관함을 열람할 수 없습니다.');
+  }
+  const ov = document.getElementById('archiveOverlay');
+  ov.style.display = 'flex';
+  const box = document.getElementById('archiveListContainer');
+  box.innerHTML = '<div style="text-align:center; padding:30px 0; color:#94a3b8; font-weight:600;">보관함을 불러오는 중...</div>';
+
+  reportsIndexRef.orderByChild('savedAt').once('value').then(snap => {
+    const raw = snap.val() || {};
+    archiveIndexCache = Object.values(raw).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+    renderArchiveList();
+  }).catch(err => {
+    console.error('보관함 조회 실패:', err);
+    box.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626; font-weight:700;">보관함을 불러오지 못했습니다.<br><span style="font-size:12px; color:#64748b;">(${escapeHtml(err.message)})</span></div>`;
+  });
+}
+
+function closeArchiveModal() {
+  document.getElementById('archiveOverlay').style.display = 'none';
+}
+
+function renderArchiveList() {
+  const box = document.getElementById('archiveListContainer');
+  const cntEl = document.getElementById('archiveTotalCount');
+  const q = (document.getElementById('archiveSearchInput')?.value || '').trim().toLowerCase();
+
+  const filtered = archiveIndexCache.filter(item => {
+    if (!q) return true;
+    const target = `${item.title || ''} ${item.bldgName || ''} ${item.dispatchTime || ''} ${item.origins || ''} ${item.authorRole || ''}`.toLowerCase();
+    return target.includes(q);
+  });
+
+  if (cntEl) cntEl.textContent = `(${filtered.length}건)`;
+
+  if (filtered.length === 0) {
+    box.innerHTML = '<div style="text-align:center; padding:34px 0; color:#94a3b8; font-weight:600;">저장된 보고서가 없습니다.</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.map(item => {
+    const canDelete = isAdminUser || (currentUserUid && item.authorUid === currentUserUid);
+    const backupTag = item.isAutoBackup ? `<span class="archive-badge backup">자동백업</span>` : '';
+    return `
+      <div class="archive-card">
+        <div class="archive-card-head">
+          <div class="archive-card-title">${escapeHtml(item.title || item.bldgName)}</div>
+          <span style="font-size:11px; color:#64748b; white-space:nowrap;">${escapeHtml(item.savedAtStr || '')}</span>
+        </div>
+        <div class="archive-card-meta">
+          신고: ${escapeHtml(item.dispatchTime || '-')} · 진압: ${escapeHtml(item.milestones || '-')} · 작성: ${escapeHtml(item.authorRole || '-')}
+        </div>
+        <div class="archive-badges">
+          ${backupTag}
+          <span class="archive-badge origin">🔥 발화: ${escapeHtml(item.origins || '미상')}</span>
+          <span class="archive-badge soot">💨 그을음: ${item.sootCount || 0}세대</span>
+          <span class="archive-badge evac">🏃 대피 ${item.totalEvacuated || 0}명 (구조 ${item.totalRescue || 0})</span>
+          <span class="archive-badge">✅ 검색 ${item.searchRate || 0}%</span>
+        </div>
+        <div class="archive-actions">
+          <button type="button" class="small" onclick="openArchivedReport('${item.id}')" style="background:#0071e3; color:#fff;">📄 보고서 열람·수정</button>
+          <button type="button" class="small secondary" onclick="restoreBoardFromArchive('${item.id}')" style="border:1px solid #cbd5e1; font-weight:700;">🔄 현황판 복원</button>
+          ${canDelete ? `<button type="button" class="small danger" onclick="deleteArchivedReport('${item.id}')">삭제</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function openArchivedReport(reportId) {
+  try {
+    const snap = await reportsDetailRef.child(reportId).once('value');
+    const detail = snap.val();
+    if (!detail) return alert('보고서 상세 데이터를 찾을 수 없습니다.');
+
+    currentArchiveId = reportId;
+    activeArchivedReport = detail;
+    activeArchivedReport.stats = normalizeReportStats(detail.stats);
+
+    // 모달이 #boardScreen 안에 있더라도 설정 화면에서 정상 표시되도록 body로 이동
+    const repOv = document.getElementById('reportOverlay');
+    if (repOv && repOv.parentElement !== document.body) document.body.appendChild(repOv);
+
+    // 휘발성 팩트·기상표·단면도·6개 본문 복원
+    const fn = normalizeFieldNotes(detail.fieldNotes);
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+    setVal('fnStatements', fn.statements.join('\n'));
+    setVal('fnOpening', fn.openingState);
+    setVal('fnFacilities', fn.fireFacilities);
+    setVal('fnSensory', fn.sensoryNotes);
+    setVal('fnWeather', fn.weather);
+    setVal('fnEtc', fn.etcNotes);
+
+    reportWeatherTable = detail.weatherTable || { sky: '[확인 필요]', temp: '[확인 필요]', humidity: '[확인 필요]', windDir: '[확인 필요]', windSpeed: '[확인 필요]', warning: '해당 없음' };
+    reportDiagramImg = detail.diagram || null;
+
+    const sec = detail.sections || {};
+    setVal('repTitle', detail.title || '');
+    setVal('repSec1', sec.sec1 || '');
+    setVal('repSec2', sec.sec2 || '');
+    setVal('repSec3', sec.sec3 || '');
+    setVal('repSec4', sec.sec4 || '');
+    setVal('repSec5', sec.sec5 || '');
+    setVal('repSec6', sec.sec6 || '');
+
+    const previewWrap = document.getElementById('reportDiagramPreviewWrap');
+    const previewImg = document.getElementById('reportDiagramPreviewImg');
+    if (reportDiagramImg && reportDiagramImg.dataUrl) {
+      previewImg.src = reportDiagramImg.dataUrl;
+      previewWrap.style.display = 'block';
+    } else {
+      previewWrap.style.display = 'none';
+    }
+
+    document.getElementById('reportEditorBody').style.display = 'block';
+    document.getElementById('reportStatusMsg').textContent = `📂 보관함 기록(${detail.savedAtStr || ''})을 불러왔습니다. 수정 후 덮어쓰기하거나 .docx로 저장할 수 있습니다.`;
+    updateReportArchiveBarUI();
+
+    closeArchiveModal();
+    repOv.style.display = 'flex';
+  } catch (err) {
+    console.error('보고서 불러오기 실패:', err);
+    alert('❌ 보고서를 불러오지 못했습니다.\n(' + err.message + ')');
+  }
+}
+
+async function restoreBoardFromArchive(reportId) {
+  if (isReadOnly) return;
+  if (!confirm('이 사건의 현황판 데이터를 현재 실시간 현황판으로 복원할까요?\n(현재 열려 있는 실시간 현황판 내용은 이 사건 데이터로 교체됩니다.)')) return;
+
+  try {
+    const snap = await reportsDetailRef.child(reportId).once('value');
+    const detail = snap.val();
+    const bs = detail && detail.boardSnapshot;
+    if (!bs) return alert('이 기록에는 복원할 현황판 스냅샷이 없습니다.');
+
+    // Firebase 배열 복구
+    let restoredFloors = bs.floors ? (Array.isArray(bs.floors) ? bs.floors : Object.values(bs.floors)) : [];
+    restoredFloors.forEach(fl => {
+      if (fl && fl.units && !Array.isArray(fl.units)) fl.units = Object.values(fl.units);
+      if (fl && !fl.units) fl.units = [];
+    });
+
+    document.getElementById('bldgName').value = bs.bldgName || '';
+    document.getElementById('dispatchTime').value = bs.dispatchTime || '';
+    document.getElementById('topFloor').value = bs.topFloor || '12';
+    document.getElementById('botFloor').value = bs.botFloor || '1';
+    document.getElementById('skip4Floor').value = bs.skip4Floor || 'none';
+    document.getElementById('unitPattern').value = bs.unitPattern || '01,02,03,04';
+    document.getElementById('unitsCount').value = bs.unitsCount || '4';
+
+    floors = restoredFloors;
+    elecData = bs.elec || { status: false, updateTime: '', updateBy: '' };
+    gasData = bs.gas || { status: false, updateTime: '', updateBy: '' };
+    timeRecords = bs.timeRecords || { oin: '', chojin: '', wanjin: '' };
+    standbyTeams = bs.standbyTeams ? (Array.isArray(bs.standbyTeams) ? bs.standbyTeams : Object.values(bs.standbyTeams)) : [];
+    fieldNotes = normalizeFieldNotes(bs.fieldNotes || detail.fieldNotes);
+
+    saveState();
+    if (detail.logs) {
+      const logsArr = Array.isArray(detail.logs) ? detail.logs : Object.values(detail.logs);
+      await dbRef.child('logs').set(logsArr);
+    }
+
+    updateUtilityButtons();
+    updateStandbyUI();
+    renderTimeButtons();
+    render();
+    showBoardScreen();
+    closeArchiveModal();
+    isCurrentBoardArchived = true;
+
+    alert(`✅ [${bs.bldgName || detail.title}] 현황판이 복원되었습니다.`);
+  } catch (err) {
+    console.error('현황판 복원 실패:', err);
+    alert('❌ 현황판 복원에 실패했습니다.\n(' + err.message + ')');
+  }
+}
+
+async function deleteArchivedReport(reportId) {
+  if (!confirm('선택한 보고서를 보관함에서 영구 삭제할까요?\n삭제 후에는 복구할 수 없습니다.')) return;
+  try {
+    await Promise.all([
+      reportsIndexRef.child(reportId).remove(),
+      reportsDetailRef.child(reportId).remove()
+    ]);
+    archiveIndexCache = archiveIndexCache.filter(item => item.id !== reportId);
+    renderArchiveList();
+  } catch (err) {
+    console.error('보관함 삭제 실패:', err);
+    alert('❌ 삭제 권한이 없거나 오류가 발생했습니다.\n(' + err.message + ')');
+  }
+}
+
+function downloadArchiveCsv() {
+  if (!archiveIndexCache || archiveIndexCache.length === 0) {
+    return alert('내보낼 보고서 기록이 없습니다.');
+  }
+
+  const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const headers = [
+    '저장일시', '문서제목', '대상물', '신고접수일시', '진압경과',
+    '발화지점', '연소확대', '그을음(심함)', '그을음(경미)',
+    '총대피(명)', '구조(명)', '자력대피(명)', '자택대기(명)',
+    '인명검색률(%)', '전기차단', '가스차단', '작성자', '구분'
+  ];
+
+  const rows = archiveIndexCache.map(item => [
+    item.savedAtStr, item.title, item.bldgName, item.dispatchTime, item.milestones,
+    item.origins, item.spreads, item.sootHeavy, item.sootLight,
+    item.totalEvacuated, item.totalRescue, item.totalEvac, item.totalClear,
+    item.searchRate, item.elecStr, item.gasStr, item.authorRole,
+    item.isAutoBackup ? '자동백업' : '정식저장'
+  ].map(escCsv).join(','));
+
+  const csvContent = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const now = new Date();
+  const dateTag = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const fileName = `화재조사_보고서대장_${dateTag}.csv`;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
 </script>
 </body>
 </html>
