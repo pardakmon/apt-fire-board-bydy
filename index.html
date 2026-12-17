@@ -911,8 +911,9 @@
           🎙️ 터치하고 말씀하세요
         </button>
         <div id="voiceStatusText" style="font-size:11.5px; color:#64748b; margin:6px 0 8px; text-align:center; font-weight:600;">
-          예: "502호 발화지점, 인명검색완료. 602호 자력대피 2명 연기흡입. 전기차단 완료"
+          예: "502호 발화 주방 V패턴, 602호 심한 그을음. 도착 시 현관문 잠김, 수신기 정상 작동. 관계인 진술 외출 전 인덕션 껐음"
         </div>
+
 
         <textarea id="voiceTranscript" placeholder="음성 인식 내용이 여기에 표시됩니다. 오타가 있으면 직접 수정할 수 있습니다."></textarea>
 
@@ -932,57 +933,111 @@
 
     <div id="reportOverlay" class="overlay" style="display:none; z-index:36000;" onclick="if(event.target===this) closeAiReportModal()" data-html2canvas-ignore="true">
       <div class="modal report-modal">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--navy); padding-bottom:10px; margin-bottom:14px;">
-          <h3 style="margin:0; font-size:17px; color:var(--navy); font-weight:800;">📄 AI 화재조사 종합 보고서</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--navy); padding-bottom:10px; margin-bottom:12px;">
+          <h3 style="margin:0; font-size:17px; color:var(--navy); font-weight:800;">📄 서울소방 화재현장 조사서 (서식 1 초안)</h3>
           <button type="button" class="small secondary" onclick="closeAiReportModal()">닫기</button>
         </div>
 
+        <!-- 현장 휘발성 팩트(음성 자동 수집 + 직접 보완 가능) -->
+        <details id="fieldNotesDetails" style="margin-bottom:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
+          <summary style="cursor:pointer; font-weight:800; font-size:13px; color:#1e293b;">📝 현장 휘발성 팩트 확인·수정 (진술 · 개구부 · 소방시설 · 기상)</summary>
+          <div style="font-size:11.5px; color:#64748b; margin:6px 0 10px;">
+            ※ 음성 입력으로 말한 진술·시설·개구부 내용이 자동 누적되며, 여기서 직접 추가·수정한 뒤 보고서를 생성할 수 있습니다.
+          </div>
+          <div class="report-section" style="margin-bottom:8px;">
+            <label style="font-size:12px;">관계인·목격자 1차 진술 (한 줄에 1건씩)</label>
+            <textarea id="fnStatements" style="min-height:64px;" placeholder="예: 502호 거주자 외출 20분 전 인덕션 종료 진술&#10;관리사무소 직원 13:40경 수신기 경보 확인 후 119 신고"></textarea>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div>
+              <label style="font-size:12px; font-weight:700; color:#475569;">최초 도착 시 개구부 상태</label>
+              <input type="text" id="fnOpening" placeholder="예: 현관문 시정, 거실 창문 개방">
+            </div>
+            <div>
+              <label style="font-size:12px; font-weight:700; color:#475569;">소방시설 작동 여부</label>
+              <input type="text" id="fnFacilities" placeholder="예: 수신기 경보 작동, SP 미설치">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div>
+              <label style="font-size:12px; font-weight:700; color:#475569;">특이 냄새 · 연기 · 설비 소견</label>
+              <input type="text" id="fnSensory" placeholder="예: 흑색 연기, 플라스틱 탄내, 누전차단기 트립">
+            </div>
+            <div>
+              <label style="font-size:12px; font-weight:700; color:#475569;">현장 기상 (날씨/온도/습도/풍향/풍속)</label>
+              <input type="text" id="fnWeather" placeholder="예: 맑음, 8도, 습도 32%, 남동풍 1.5m/s">
+            </div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label style="font-size:12px; font-weight:700; color:#475569;">기타 특이사항 (민간 초기진화 · 유관기관 참석 등)</label>
+            <input type="text" id="fnEtc" placeholder="예: 경찰·한전 현장 합동 확인, 관리인 소화기 초기진화 시도">
+          </div>
+          <div style="text-align:right;">
+            <button type="button" class="small secondary" onclick="saveFieldNotesFromModal(true)" style="border:1px solid #cbd5e1; font-weight:700;">💾 휘발성 팩트만 먼저 저장</button>
+          </div>
+        </details>
+
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
-          <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:700; color:#334155; cursor:pointer;">
-            <input type="checkbox" id="chkIncludeDiagram" checked style="width:16px; height:16px;"> 📷 현황판 단면도 이미지 포함
-          </label>
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+            <label style="display:flex; align-items:center; gap:5px; margin:0; font-size:12.5px; font-weight:700; color:#334155; cursor:pointer;">
+              <input type="checkbox" id="chkIncludeDiagram" checked style="width:15px; height:15px;"> 📷 Ⅳ-4 단면도 포함
+            </label>
+            <label style="display:flex; align-items:center; gap:5px; margin:0; font-size:12.5px; font-weight:700; color:#334155; cursor:pointer;">
+              <input type="checkbox" id="chkIncludeAttachments" checked style="width:15px; height:15px;"> 📎 붙임 1·2(사진대지·연소피해자) 포함
+            </label>
+          </div>
           <button type="button" id="btnGenAiReport" onclick="generateAiReport()" style="padding:10px 16px; font-size:13.5px; font-weight:800; background:linear-gradient(135deg,#2563eb,#7c3aed);">
-            ✨ AI 보고서 초안 생성
+            ✨ 서식 1 초안 생성
           </button>
         </div>
 
         <div id="reportStatusMsg" style="font-size:12px; color:#64748b; text-align:center; font-weight:600; margin-bottom:12px;">
-          [✨ AI 보고서 초안 생성]을 누르면 현재 현황판·그을음·감식메모·타임라인을 종합해 보고서를 작성합니다.
+          [✨ 서식 1 초안 생성]을 누르면 현황판·그을음·감식메모·휘발성 팩트·타임라인을 종합해 서울소방 조사서 뼈대를 작성합니다.
         </div>
 
         <div id="reportEditorBody" style="display:none;">
           <div class="report-section">
-            <label>보고서 제목</label>
-            <input type="text" id="repTitle" placeholder="예) OO아파트 101동 화재조사 종합 보고서">
+            <label>문서 제목</label>
+            <input type="text" id="repTitle" placeholder="예) OO구 OO동 OO아파트 101동 화재현장 조사서">
           </div>
 
           <div id="reportDiagramPreviewWrap" class="report-diagram-box" style="display:none;">
-            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">📷 첨부될 현황판 단면도 미리보기</div>
+            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">📷 Ⅳ-4 위치도·평면도 영역에 첨부될 현황판 단면도</div>
             <img id="reportDiagramPreviewImg" src="" alt="현황판 단면도">
           </div>
 
           <div class="report-section">
-            <label>1. 화재 개요 및 대응 경과</label>
-            <textarea id="repSec1"></textarea>
+            <label>Ⅰ. 화재발생 개요 &amp; Ⅱ. 화재조사 개요</label>
+            <textarea id="repSec1" style="min-height:135px;"></textarea>
           </div>
 
           <div class="report-section">
-            <label>2. 연소 및 그을음 확산 패턴 분석</label>
-            <textarea id="repSec2"></textarea>
+            <label>Ⅲ. 화재건물(장소) 현황 &amp; Ⅳ. 화재현장 일반사항</label>
+            <textarea id="repSec2" style="min-height:125px;"></textarea>
           </div>
 
           <div class="report-section">
-            <label>3. 인명피해·대피 및 인명검색 현황</label>
-            <textarea id="repSec3"></textarea>
+            <label>Ⅴ. 초기상황 및 소방활동 사항</label>
+            <textarea id="repSec3" style="min-height:125px;"></textarea>
           </div>
 
           <div class="report-section">
-            <label>4. 초동 감식 소견 및 추가 확인 사항</label>
-            <textarea id="repSec4"></textarea>
+            <label>Ⅵ. 발화지점 판정</label>
+            <textarea id="repSec4" style="min-height:135px;"></textarea>
+          </div>
+
+          <div class="report-section">
+            <label>Ⅶ. 화재원인 검토 (6대 요인별 검토 및 배제 소견)</label>
+            <textarea id="repSec5" style="min-height:150px;"></textarea>
+          </div>
+
+          <div class="report-section">
+            <label>Ⅷ. 종합적 결론</label>
+            <textarea id="repSec6" style="min-height:130px;"></textarea>
           </div>
 
           <div style="font-size:11.5px; color:#64748b; margin-top:4px;">
-            ※ 위 칸의 내용은 바로 수정할 수 있으며, 수정한 내용 그대로 아래 파일/복사에 반영됩니다.
+            ※ [확인 필요]로 표시된 항목은 복귀 후 정밀 감식·사진 대조를 거쳐 채워 넣으시면 됩니다. 위에서 수정한 내용 그대로 출력됩니다.
           </div>
 
           <div class="report-export-grid">
@@ -999,7 +1054,6 @@
         </div>
       </div>
     </div>
-    
   </div>
 </div>
 
@@ -1060,6 +1114,7 @@ let elecData = { status: false, updateTime: '', updateBy: '' };
 let gasData = { status: false, updateTime: '', updateBy: '' };
 let timeRecords = { oin: '', chojin: '', wanjin: '' }; // 🌟 타임스탬프 저장 변수
 let standbyTeams = []; // 🌟 직전대기 팀 목록
+let fieldNotes = { statements: [], fireFacilities: '', openingState: '', sensoryNotes: '', weather: '', etcNotes: '' }; // 🌟 현장 휘발성 팩트
 
 // 🌟 원터치 타임스탬프 로직
 function stampTime(type) {
@@ -1475,7 +1530,9 @@ function saveState(){
       gas: gasData,
       timeRecords: timeRecords,
       standbyTeams: standbyTeams,
+      fieldNotes: fieldNotes,
       savedAt: new Date().toISOString()
+
     };
     
     dbRef.update(updates); 
@@ -1541,8 +1598,10 @@ function startDatabaseListener() {
     gasData = state.gas || { status: false, updateTime: '', updateBy: '' };
     timeRecords = state.timeRecords || { oin: '', chojin: '', wanjin: '' };
     standbyTeams = state.standbyTeams ? (Array.isArray(state.standbyTeams) ? state.standbyTeams : Object.values(state.standbyTeams)) : [];
+    fieldNotes = normalizeFieldNotes(state.fieldNotes);
     
     updateUtilityButtons();
+
     if(typeof updateStandbyUI === 'function') updateStandbyUI();
     if(typeof renderTimeButtons === 'function') renderTimeButtons();
     
@@ -3084,8 +3143,70 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function normalizeFieldNotes(raw) {
+  const r = raw || {};
+  const st = Array.isArray(r.statements)
+    ? r.statements
+    : (r.statements ? Object.values(r.statements) : []);
+  return {
+    statements: st.map(s => String(s || '').trim()).filter(Boolean),
+    fireFacilities: String(r.fireFacilities || '').trim(),
+    openingState: String(r.openingState || '').trim(),
+    sensoryNotes: String(r.sensoryNotes || '').trim(),
+    weather: String(r.weather || '').trim(),
+    etcNotes: String(r.etcNotes || '').trim()
+  };
+}
+
+// 🌟 서버 혼잡(503/429) 시 예비 모델로 자동 우회하는 공용 Gemini 호출 함수
+async function callGeminiJsonWithFallback(apiKey, parts, statusEl = null) {
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+  let lastError = null;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const msg = errData.error?.message || `HTTP ${res.status}`;
+        const isRetryable = res.status === 503 || res.status === 429 || res.status === 500 || /high demand|overloaded|unavailable/i.test(msg);
+
+        if (isRetryable && i < models.length - 1) {
+          if (statusEl) statusEl.textContent = `⏳ 서버 혼잡으로 예비 AI 모델(${models[i + 1]})로 자동 전환 중...`;
+          await new Promise(r => setTimeout(r, 700));
+          continue;
+        }
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJson) throw new Error("AI 응답이 비어 있습니다.");
+      return rawJson;
+    } catch (err) {
+      lastError = err;
+      if (i < models.length - 1 && /high demand|overloaded|unavailable|503|429/i.test(err.message)) {
+        if (statusEl) statusEl.textContent = `⏳ 서버 혼잡으로 예비 AI 모델(${models[i + 1]})로 자동 전환 중...`;
+        await new Promise(r => setTimeout(r, 700));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError || new Error("AI 요청에 실패했습니다.");
+}
+
 // ==========================================
-// 🌟 B타입 AI 음성 입력 로직 (그을음·감식메모 포함)
+// 🌟 B타입 AI 음성 입력 로직 (그을음·감식메모·휘발성 팩트 통합)
 // ==========================================
 let mediaRecorder = null;
 let mediaStream = null;
@@ -3301,11 +3422,11 @@ async function analyzeVoiceWithAI(audioPayload = null) {
   }));
 
   const inputSection = audioPayload
-    ? `[입력 방식]\n첨부된 오디오 녹음을 한국어로 정확히 받아적어 transcript 필드에 넣고, 그 내용을 바탕으로 현황판 변경 사항을 추출하세요.`
+    ? `[입력 방식]\n첨부된 오디오 녹음을 한국어로 정확히 받아적어 transcript 필드에 넣고, 그 내용을 바탕으로 현황판 및 휘발성 팩트 변경 사항을 추출하세요.`
     : `[현장 텍스트]\n"${text}"`;
 
   const prompt = `당신은 소방 재난조사팀 공동주택 화재 현황판 입력 AI 비서입니다.
-아래 [현재 건물 구조]와 현장 음성(또는 텍스트)을 분석하여, 현황판에 반영할 JSON 데이터만 정확하게 추출하세요.
+아래 [현재 건물 구조]와 현장 음성(또는 텍스트)을 분석하여, 현황판 및 화재조사서 기초 데이터(휘발성 팩트)에 반영할 JSON만 정확하게 추출하세요.
 
 [현재 건물 구조]
 ${JSON.stringify(boardContext)}
@@ -3317,9 +3438,16 @@ ${inputSection}
 2. unitNo는 [현재 건물 구조]에 있는 호수 문자열과 최대한 일치시키세요 (예: "502호" -> "502").
 3. floor는 "층"을 뺀 층 이름(예: "5", "F", "옥상")으로 적으세요.
 4. soot는 그을음/연기 피해가 언급된 경우: 경미·약간·단순 그을음이면 "light", 심함·전면·진한 그을음이면 "heavy", 그을음 없음/해제면 "none", 언급 없으면 null.
-5. fireMemo는 발화 원점, 연소 패턴(V패턴, 탄화, 용융흔), 확산 경로(창호, 배관, 복도 등) 같은 감식 메모가 언급된 경우 간결하게 요약해서 적고, 없으면 null.
-6. stamp는 "오인"이면 "oin", "초진"이면 "chojin", "완진"이면 "wanjin", 해당 없으면 null로 하세요.
-7. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 자연스럽게 정리하세요.
+5. fireMemo는 특정 호실의 발화 원점, 연소 패턴(V패턴, 탄화, 용융흔), 확산 경로(창호, 배관, 복도 등) 같은 감식 메모가 언급된 경우 간결하게 요약하세요.
+6. fieldNotesUpdates에는 사진에 남지 않는 현장 휘발성 정보를 분류해 담으세요:
+   - addStatements: 관계인·목격자·신고자·관리인의 진술 내용 배열
+   - openingState: 최초 도착 시 현관문 시정(잠김)·창문 개폐·유리 파손 상태
+   - fireFacilities: 수신기·경보설비·스프링클러·옥내소화전 등 소방시설 작동 여부
+   - sensoryNotes: 특이 냄새(유류, 플라스틱, 전기 탄내), 연기 색깔, 차단기 트립·가연물 상태
+   - weather: 현장 날씨·기온·바람 등 기상 메모
+   - etcNotes: 민간인 초기진화, 의소대·경찰·한전 등 유관기관 참석, 기타 특이사항
+7. stamp는 "오인"이면 "oin", "초진"이면 "chojin", "완진"이면 "wanjin", 해당 없으면 null로 하세요.
+8. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 정리하세요.
 
 [출력 JSON 스키마]
 {
@@ -3353,6 +3481,14 @@ ${inputSection}
     "gas": true/false/null,
     "stamp": "oin" | "chojin" | "wanjin" | null,
     "addStandbyTeams": ["구로R"]
+  },
+  "fieldNotesUpdates": {
+    "addStatements": ["진술 내용"],
+    "openingState": "문자열 또는 null",
+    "fireFacilities": "문자열 또는 null",
+    "sensoryNotes": "문자열 또는 null",
+    "weather": "문자열 또는 null",
+    "etcNotes": "문자열 또는 null"
   }
 }`;
 
@@ -3367,26 +3503,7 @@ ${inputSection}
   }
 
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: "application/json"
-        }
-      })
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `HTTP ${res.status}`);
-    }
-
-    const data = await res.json();
-    const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJson) throw new Error("AI 응답이 비어 있습니다.");
-
+    const rawJson = await callGeminiJsonWithFallback(apiKey, parts, statusEl);
     const parsed = JSON.parse(rawJson);
     if (parsed.transcript) {
       document.getElementById('voiceTranscript').value = parsed.transcript;
@@ -3446,13 +3563,32 @@ function renderAiPreview(data) {
     lines.push(`• 🅿️ <b>직전대기 추가</b>: ${g.addStandbyTeams.join(', ')}`);
   }
 
+  const fn = data.fieldNotesUpdates || {};
+  if (Array.isArray(fn.addStatements) && fn.addStatements.length) {
+    fn.addStatements.forEach(s => lines.push(`• 🗣️ <b>관계자 진술</b>: ${escapeHtml(s)}`));
+  }
+  if (fn.openingState) lines.push(`• 🚪 <b>개구부 상태</b>: ${escapeHtml(fn.openingState)}`);
+  if (fn.fireFacilities) lines.push(`• 🔔 <b>소방시설</b>: ${escapeHtml(fn.fireFacilities)}`);
+  if (fn.sensoryNotes) lines.push(`• 👃 <b>냄새·연기·설비</b>: ${escapeHtml(fn.sensoryNotes)}`);
+  if (fn.weather) lines.push(`• 🌤️ <b>기상 메모</b>: ${escapeHtml(fn.weather)}`);
+  if (fn.etcNotes) lines.push(`• 📌 <b>기타 특이</b>: ${escapeHtml(fn.etcNotes)}`);
+
   const contentEl = document.getElementById('aiPreviewContent');
   if (lines.length === 0) {
-    contentEl.innerHTML = '<div style="color:#64748b;">추출된 현황판 변경 항목이 없습니다. 호수나 상태를 조금 더 구체적으로 말씀해 주세요.</div>';
+    contentEl.innerHTML = '<div style="color:#64748b;">추출된 변경 항목이 없습니다. 호수·상태나 현장 진술/관찰 내용을 조금 더 구체적으로 말씀해 주세요.</div>';
   } else {
     contentEl.innerHTML = lines.join('<br>');
   }
   document.getElementById('aiPreviewBox').style.display = 'block';
+}
+
+function appendUniqueNote(oldVal, newVal) {
+  const n = String(newVal || '').trim();
+  if (!n) return oldVal || '';
+  const o = String(oldVal || '').trim();
+  if (!o) return n;
+  if (o.includes(n)) return o;
+  return `${o} / ${n}`;
 }
 
 function applyVoiceUpdates() {
@@ -3474,10 +3610,7 @@ function applyVoiceUpdates() {
           if (upd.origin !== null && upd.origin !== undefined) u.origin = Boolean(upd.origin);
           if (upd.spread !== null && upd.spread !== undefined) u.spread = Boolean(upd.spread);
           if (upd.soot && ['none', 'light', 'heavy'].includes(upd.soot)) u.soot = upd.soot;
-          if (upd.fireMemo) {
-            const memoStr = String(upd.fireMemo).trim();
-            u.fireMemo = u.fireMemo ? `${u.fireMemo} / ${memoStr}` : memoStr;
-          }
+          if (upd.fireMemo) u.fireMemo = appendUniqueNote(u.fireMemo, upd.fireMemo);
           if (upd.isLocked !== null && upd.isLocked !== undefined) u.isLocked = Boolean(upd.isLocked);
           if (upd.isSearchCompleted !== null && upd.isSearchCompleted !== undefined) u.isSearchCompleted = Boolean(upd.isSearchCompleted);
           if (upd.clearCount !== null && upd.clearCount !== undefined) u.clearCount = Math.max(0, parseInt(upd.clearCount) || 0);
@@ -3540,6 +3673,23 @@ function applyVoiceUpdates() {
     updateStandbyUI();
   }
 
+  // 휘발성 팩트(fieldNotes) 반영
+  const fn = pendingAiResult.fieldNotesUpdates || {};
+  fieldNotes = normalizeFieldNotes(fieldNotes);
+  if (Array.isArray(fn.addStatements) && fn.addStatements.length) {
+    fn.addStatements.forEach(s => {
+      const cleanS = String(s || '').trim();
+      if (cleanS && !fieldNotes.statements.includes(cleanS)) {
+        fieldNotes.statements.push(cleanS);
+      }
+    });
+  }
+  if (fn.openingState) fieldNotes.openingState = appendUniqueNote(fieldNotes.openingState, fn.openingState);
+  if (fn.fireFacilities) fieldNotes.fireFacilities = appendUniqueNote(fieldNotes.fireFacilities, fn.fireFacilities);
+  if (fn.sensoryNotes) fieldNotes.sensoryNotes = appendUniqueNote(fieldNotes.sensoryNotes, fn.sensoryNotes);
+  if (fn.weather) fieldNotes.weather = appendUniqueNote(fieldNotes.weather, fn.weather);
+  if (fn.etcNotes) fieldNotes.etcNotes = appendUniqueNote(fieldNotes.etcNotes, fn.etcNotes);
+
   saveState();
   render();
   writeLog('AI 음성 입력', pendingAiResult.summary || document.getElementById('voiceTranscript').value.trim());
@@ -3553,14 +3703,41 @@ function applyVoiceUpdates() {
 }
 
 // ==========================================
-// 🌟 [2단계] AI 종합 보고서 생성 · 편집 · 서식복사 · .docx 저장 · 인쇄/PDF
+// 🌟 서울소방 (서식 1) AI 화재현장 조사서 생성 · 편집 · 서식복사 · .docx · 인쇄
 // ==========================================
-let reportDiagramImg = null; // { dataUrl, width, height }
+let reportDiagramImg = null;
+let reportWeatherTable = { sky: '[확인 필요]', temp: '[확인 필요]', humidity: '[확인 필요]', windDir: '[확인 필요]', windSpeed: '[확인 필요]', warning: '해당 없음' };
+
+function syncFieldNotesToModal() {
+  fieldNotes = normalizeFieldNotes(fieldNotes);
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+  setVal('fnStatements', fieldNotes.statements.join('\n'));
+  setVal('fnOpening', fieldNotes.openingState);
+  setVal('fnFacilities', fieldNotes.fireFacilities);
+  setVal('fnSensory', fieldNotes.sensoryNotes);
+  setVal('fnWeather', fieldNotes.weather);
+  setVal('fnEtc', fieldNotes.etcNotes);
+}
+
+function saveFieldNotesFromModal(showAlert = false) {
+  const getVal = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  fieldNotes = {
+    statements: getVal('fnStatements').split('\n').map(s => s.trim()).filter(Boolean),
+    openingState: getVal('fnOpening'),
+    fireFacilities: getVal('fnFacilities'),
+    sensoryNotes: getVal('fnSensory'),
+    weather: getVal('fnWeather'),
+    etcNotes: getVal('fnEtc')
+  };
+  if (!isReadOnly) saveState();
+  if (showAlert) alert("✅ 현장 휘발성 팩트가 저장되었습니다.");
+}
 
 function openAiReportModal() {
   if (!floors || floors.length === 0) {
     return alert("먼저 현황판 표를 생성해주세요.");
   }
+  syncFieldNotesToModal();
   document.getElementById('reportOverlay').style.display = 'flex';
 }
 
@@ -3568,51 +3745,104 @@ function closeAiReportModal() {
   document.getElementById('reportOverlay').style.display = 'none';
 }
 
-// 현황판 전체 통계 집계 (보고서 표 및 AI 입력용)
+// 현황판 전체 통계 + 층별 현황 + 연소피해자(붙임 2) 목록 자동 집계
 function collectBoardReportStats() {
-  const bldg = document.getElementById('bldgName').value.trim() || '공동주택(명칭 미상)';
-  const dTime = document.getElementById('dispatchTime').value.trim() || '-';
+  const bldg = document.getElementById('bldgName').value.trim() || '○○아파트 ○○○동';
+  const dTime = document.getElementById('dispatchTime').value.trim() || '[확인 필요]';
 
   let totalUnits = 0, searchCompleted = 0;
   let totalRescue = 0, totalEvac = 0, totalClear = 0;
   const origins = [], spreads = [], sootHeavy = [], sootLight = [], lockedUnits = [];
   const memos = [], rescueList = [], evacList = [], clearList = [];
-  const floorTeamsSummary = [];
+  const floorRows = [];
+  const affectedUnits = [];
+  const allDeployedTeams = new Set();
 
   floors.forEach(fl => {
     const fTeams = getFloorTeams(fl);
-    if (fTeams.length > 0) floorTeamsSummary.push(`${fl.floor}층(${fTeams.join(', ')})`);
+    fTeams.forEach(t => allDeployedTeams.add(t));
+    const flLabel = fl.floor.includes('옥상') || fl.floor.includes('옥탑') ? fl.floor : `${fl.floor}층`;
 
-    (fl.units || []).forEach(u => {
+    const flIssues = [];
+    let flSearched = 0;
+    const flUnitList = fl.units || [];
+
+    flUnitList.forEach(u => {
       const cleanNo = String(u.no).replace(/\u200B/g, '');
       const label = /[0-9]$/.test(cleanNo) ? cleanNo + '호' : cleanNo;
       totalUnits++;
-      if (u.isSearchCompleted || fl.noIssue) searchCompleted++;
-      if (u.origin) origins.push(label);
-      if (u.spread) spreads.push(label);
-      if (u.soot === 'heavy') sootHeavy.push(label);
-      if (u.soot === 'light') sootLight.push(label);
-      if (u.isLocked) lockedUnits.push(label);
-      if (u.fireMemo) memos.push({ unit: label, floor: fl.floor, memo: u.fireMemo });
+      if (u.isSearchCompleted || fl.noIssue) {
+        searchCompleted++;
+        flSearched++;
+      }
+
+      const unitTags = [];
+      if (u.origin) { origins.push(label); unitTags.push('발화지점'); }
+      if (u.spread) { spreads.push(label); unitTags.push('연소확대'); }
+      if (u.soot === 'heavy') { sootHeavy.push(label); unitTags.push('심한 그을음'); }
+      if (u.soot === 'light') { sootLight.push(label); unitTags.push('경미한 그을음'); }
+      if (u.isLocked) { lockedUnits.push(label); unitTags.push('문잠김'); }
+      if (u.fireMemo) memos.push({ unit: label, floor: flLabel, memo: u.fireMemo });
 
       const rc = u.rescueCount || 0;
       const ec = u.evacCount || 0;
       const cc = u.clearCount || 0;
+      const personNotes = [];
       if (rc > 0) {
         totalRescue += rc;
-        rescueList.push(`${label} ${rc}명${u.rescueDetails?.length ? ' [' + u.rescueDetails.join(', ') + ']' : ''}`);
+        const rTxt = `${label} ${rc}명${u.rescueDetails?.length ? ' [' + u.rescueDetails.join(', ') + ']' : ''}`;
+        rescueList.push(rTxt);
+        personNotes.push(`구조 ${rc}명${u.rescueDetails?.length ? '(' + u.rescueDetails.join(', ') + ')' : ''}`);
       }
       if (ec > 0) {
         totalEvac += ec;
-        evacList.push(`${label} ${ec}명${u.evacDetails?.length ? ' [' + u.evacDetails.join(', ') + ']' : ''}`);
+        const eTxt = `${label} ${ec}명${u.evacDetails?.length ? ' [' + u.evacDetails.join(', ') + ']' : ''}`;
+        evacList.push(eTxt);
+        personNotes.push(`자력대피 ${ec}명${u.evacDetails?.length ? '(' + u.evacDetails.join(', ') + ')' : ''}`);
       }
       if (cc > 0) {
         totalClear += cc;
         clearList.push(`${label} ${cc}명`);
+        personNotes.push(`자택대기 ${cc}명`);
+      }
+
+      if (unitTags.length || u.fireMemo || personNotes.length) {
+        const descParts = [];
+        if (unitTags.length) descParts.push(unitTags.join('·'));
+        if (personNotes.length) descParts.push(personNotes.join(', '));
+        if (u.fireMemo) descParts.push(`감식: ${u.fireMemo}`);
+        flIssues.push(`${label}(${descParts.join(' / ')})`);
+      }
+
+      // 붙임 2(연소피해자 현황) 대상 세대 자동 추출
+      if (u.origin || u.spread || u.soot === 'heavy' || u.soot === 'light' || rc > 0 || (u.evacDetails && u.evacDetails.length > 0)) {
+        const damageType = u.origin ? '발화 세대 (소실·그을음 [면적 확인 필요])'
+          : (u.spread ? '연소확대 세대 (소실·그을음 [면적 확인 필요])'
+          : (u.soot === 'heavy' ? '심한 그을음 피해 ([면적 확인 필요])'
+          : (u.soot === 'light' ? '경미한 그을음 피해 ([면적 확인 필요])' : '인명대피/구조 발생 세대')));
+
+        affectedUnits.push({
+          unit: label,
+          floor: flLabel,
+          damageRealEstate: damageType,
+          damageMovables: '[확인 필요: 가재도구 등 동산 피해 조사]',
+          casualties: personNotes.length ? personNotes.join(', ') : '없음 (확인 필요)',
+          memo: u.fireMemo || (u.isLocked ? '도착 시 문잠김' : '[확인 필요]')
+        });
       }
     });
+
+    if (flIssues.length > 0 || fTeams.length > 0 || fl.noIssue) {
+      floorRows.push({
+        floor: flLabel,
+        area: '[확인 필요]',
+        status: fl.noIssue ? '특이사항 없음' : (flIssues.length ? flIssues.join('; ') : '특이피해 미기록'),
+        teamsAndSearch: `투입: ${fTeams.length ? fTeams.join(', ') : '-'} / 검색 ${flSearched}/${flUnitList.length}`
+      });
+    }
   });
 
+  standbyTeams.forEach(t => allDeployedTeams.add(t));
   const searchRate = totalUnits > 0 ? Math.round((searchCompleted / totalUnits) * 100) : 0;
   const milestones = [];
   if (timeRecords.oin) milestones.push(`오인 ${timeRecords.oin}`);
@@ -3624,15 +3854,15 @@ function collectBoardReportStats() {
     totalRescue, totalEvac, totalClear,
     totalEvacuated: totalRescue + totalEvac,
     origins, spreads, sootHeavy, sootLight, lockedUnits, memos,
-    rescueList, evacList, clearList, floorTeamsSummary,
-    milestones: milestones.length ? milestones.join(' / ') : '미입력',
+    rescueList, evacList, clearList, floorRows, affectedUnits,
+    deployedTeamsList: Array.from(allDeployedTeams),
+    milestones: milestones.length ? milestones.join(' / ') : '[확인 필요]',
     elecStr: elecData.status ? `차단완료 (${elecData.updateTime})` : '미차단',
     gasStr: gasData.status ? `차단완료 (${gasData.updateTime})` : '미차단',
     standbyStr: standbyTeams.length ? standbyTeams.join(', ') : '없음'
   };
 }
 
-// 보고서 첨부용 단면도 백그라운드 캡처
 function captureBoardForReport() {
   return new Promise((resolve) => {
     const captureTarget = document.getElementById('captureTarget');
@@ -3704,19 +3934,19 @@ async function generateAiReport() {
     return;
   }
 
+  saveFieldNotesFromModal(false);
+
   const btn = document.getElementById('btnGenAiReport');
   const statusEl = document.getElementById('reportStatusMsg');
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ 보고서 생성 중...';
-  statusEl.textContent = '📷 단면도 캡처 및 타임라인 취합 후 Gemini가 보고서를 작성하고 있습니다...';
+  btn.textContent = '⏳ 서식 1 초안 생성 중...';
+  statusEl.textContent = '📷 단면도 캡처 및 타임라인·휘발성 팩트 취합 후 서울소방 서식 1 초안을 작성하고 있습니다...';
 
   try {
-    // 1. 단면도 캡처 (체크된 경우)
     const includeDiagram = document.getElementById('chkIncludeDiagram').checked;
     reportDiagramImg = includeDiagram ? await captureBoardForReport() : null;
 
-    // 2. Firebase 타임라인 로그 조회
     let logsArr = [];
     try {
       const snap = await dbRef.child('logs').once('value');
@@ -3725,10 +3955,12 @@ async function generateAiReport() {
       console.warn("로그 조회 생략:", e);
     }
 
-    // 3. 현황판 전체 데이터 구조화
     const stats = collectBoardReportStats();
     const payload = {
+      reportDate: getDefaultTimeStr(),
+      authorRole: currentRole,
       stats,
+      fieldNotes,
       floorsDetail: floors.map(fl => ({
         floor: fl.floor,
         noIssue: !!fl.noIssue,
@@ -3748,55 +3980,77 @@ async function generateAiReport() {
           rescueDetails: u.rescueDetails || []
         })).filter(u => u.origin || u.spread || u.soot !== 'none' || u.fireMemo || u.isLocked || u.clearCount || u.evacCount || u.rescueCount || u.isSearchCompleted)
       })),
-      timelineLogs: logsArr.slice(-40)
+      timelineLogs: logsArr.slice(-45)
     };
 
-    const prompt = `당신은 대한민국 소방서 재난조사팀 화재조사관입니다.
-아래 [공동주택 화재 현황판 데이터]를 분석하여, 공문서(화재현장조사서/상황보고서)에 바로 활용할 수 있는 객관적이고 전문적인 한국어 종합 보고서 초안을 JSON으로 작성하세요.
+    const prompt = `당신은 서울소방재난본부 소속 소방서 재난조사팀 화재조사관입니다.
+아래 [현장 현황판·휘발성 팩트·타임라인 데이터]를 바탕으로, 서울소방 공식 「(서식 1) 일반 화재현장 조사서」 양식에 맞춘 기초 보고서 초안을 JSON으로 작성하세요.
 
-[공동주택 화재 현황판 데이터]
+[현장 데이터]
 ${JSON.stringify(payload)}
 
-[작성 규칙]
-1. 데이터에 없는 사실(원인 단정, 피해액 등)은 절대 지어내지 말고, 입력된 사실에 근거해 객관적 공문서 문체("~함", "~확인됨", "~추정됨")로 작성하세요.
-2. 각 항목은 줄바꿈(\n)과 글머리 기호(· 또는 -)를 활용해 읽기 쉽게 정리하세요.
-3. section2(연소 및 그을음 확산 패턴 분석)에서는 발화 호실과 연소확대·그을음 세대의 층·라인 좌표를 비교해 수직 확산(상층부) 및 수평 확산(인접 세대·복도) 양상과 감식 메모 내용을 종합 분석하세요.
-4. section4(초동 감식 소견 및 추가 확인 사항)에는 미검색/문잠김 세대 확인 필요성, 발화부 정밀감식 포인트 등 현장 조사관에게 실질적인 후속 조치 항목을 정리하세요.
+[핵심 작성 원칙 — 매우 중요]
+1. 이 문서는 조사관이 복귀 후 전체 현장 사진과 정밀 감식 결과를 보며 최종 보고서를 완성하기 위한 "기초 뼈대"입니다.
+2. 데이터에 없는 사실(정확한 주소, 소유자/점유자 성명·생년, 소실·그을림 면적, 재산피해액, 보험가입, CCTV 영상 분석, 확정된 발화원인 등)은 절대 지어내지 말고 반드시 "[확인 필요]" 또는 "[확인 필요: 구체적 확인 항목]"으로 기재하세요.
+3. 문체는 공문서 개조식("~함", "~확인됨", "~진술함", "~추정됨")으로 객관적이고 간결하게 작성하세요.
+4. 각 섹션은 서식 1의 공식 소제목 번호를 그대로 유지하세요:
+   - section1 (Ⅰ. 화재발생 개요 및 Ⅱ. 화재조사 개요):
+     [Ⅰ. 화재발생 개요] 1. 발생일시 / 2. 발생장소 / 3. 발생대상 / 4. 대상물구조 / 5. 인명피해(구조·대피 포함) / 6. 재산피해(부동산·동산) / 7. 동원자원(투입대·직전대기 참고)
+     [Ⅱ. 화재조사 개요] 1. 조사일시 / 2. 조사자 / 3. 발화지점 / 4. 화재원인 / 5. 화재개요
+   - section2 (Ⅲ. 화재건물(장소) 현황 및 Ⅳ. 화재현장 일반사항):
+     [Ⅲ. 화재건물(장소) 현황] 1. 건축물 현황 / 2. 소유자 / 3. 점유자 / 4. 주요용도(공동주택) / 5. 소방안전관리 / 6. 소방(위험물)시설 / 7. 보험가입 (8. 층별현황은 별도 표로 자동 삽입됨을 한 줄 안내)
+     [Ⅳ. 화재현장 일반사항] 1. 화재건물 주변 여건 / 2. 공사 및 작업 현황 / 3. 발화장소 구조 (4. 단면도와 5. 기상상태 표는 별도 자동 삽입됨)
+   - section3 (Ⅴ. 초기상황 및 소방활동 사항):
+     1. 화재발생 이전 상황 / 2. 발견, 통보 및 관계자 진술(fieldNotes.statements 반영) / 3. 소방 활동상황(타임라인·오인/초진/완진·전기/가스 차단·층별 투입대·인명검색률 반영) / 4. 기타 특이사항(개구부·냄새·초기진화 등)
+   - section4 (Ⅵ. 발화지점 판정):
+     1. 관계자 진술 측면 / 2. 주변으로의 연소진행 상황(발화·연소확대·그을음 세대의 층·라인 좌표를 바탕으로 수직/수평 확산 패턴 분석) / 3. CCTV 분석 / 4. 발화장소 가연물배치 상황 / 5. 발화지점 연소 상황(감식 메모 반영) / 6. 발화지점 검토 소결
+   - section5 (Ⅶ. 화재원인 검토):
+     1. 전기적 요인 / 2. 고의적(방화) 요인 / 3. 인적부주의 측면 / 4. 기계적 요인 / 5. 가스적 요인 / 6. 기타 / 7. 화재원인 검토 소결
+     (현장 단서가 있는 요인은 단서를 적고 추가 정밀감식 포인트를 제시하며, 단서가 없는 요인은 배제 확인 항목을 "[확인 필요: ...]"로 명시)
+   - section6 (Ⅷ. 종합적 결론):
+     1. 발화지점 및 발화원인 / 2. 연소 확대 사유 · 인명피해 발생 사유 / 3. 예상되는 사항 및 조치사항(문잠김·미검색 세대 확인 등) / 4. 시사점 및 대책 / 5. 화재현장 조사 현황(가. 조사 현황, 나. 유관기관 참석 현황) / 6. 기타 특이사항 (7. 연소피해자는 붙임 2 참조 표기)
+5. weatherTable은 fieldNotes.weather에 기상 정보가 있으면 항목별로 분리해 채우고, 없는 칸은 "[확인 필요]"로 두세요.
 
 [출력 JSON 스키마]
 {
-  "title": "보고서 제목 (예: OO아파트 101동 화재조사 종합 보고서)",
-  "section1": "1. 화재 개요 및 대응 경과 본문",
-  "section2": "2. 연소 및 그을음 확산 패턴 분석 본문",
-  "section3": "3. 인명피해·대피 및 인명검색 현황 본문",
-  "section4": "4. 초동 감식 소견 및 추가 확인 사항 본문"
+  "title": "○○구 ○○동 대상물명 화재현장 조사서",
+  "weatherTable": {
+    "sky": "날씨 또는 [확인 필요]",
+    "temp": "온도 또는 [확인 필요]",
+    "humidity": "습도 또는 [확인 필요]",
+    "windDir": "풍향 또는 [확인 필요]",
+    "windSpeed": "풍속 또는 [확인 필요]",
+    "warning": "기상 특보 또는 해당 없음"
+  },
+  "section1": "Ⅰ~Ⅱ 본문",
+  "section2": "Ⅲ~Ⅳ 본문",
+  "section3": "Ⅴ 본문",
+  "section4": "Ⅵ 본문",
+  "section5": "Ⅶ 본문",
+  "section6": "Ⅷ 본문"
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json" }
-      })
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `HTTP ${res.status}`);
-    }
-
-    const data = await res.json();
-    const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJson) throw new Error("AI 응답이 비어 있습니다.");
-
+    const rawJson = await callGeminiJsonWithFallback(apiKey, [{ text: prompt }], statusEl);
     const parsed = JSON.parse(rawJson);
 
-    document.getElementById('repTitle').value = parsed.title || `${stats.bldg} 화재조사 종합 보고서`;
+    document.getElementById('repTitle').value = parsed.title || `${stats.bldg} 화재현장 조사서`;
     document.getElementById('repSec1').value = parsed.section1 || '';
     document.getElementById('repSec2').value = parsed.section2 || '';
     document.getElementById('repSec3').value = parsed.section3 || '';
     document.getElementById('repSec4').value = parsed.section4 || '';
+    document.getElementById('repSec5').value = parsed.section5 || '';
+    document.getElementById('repSec6').value = parsed.section6 || '';
+
+    if (parsed.weatherTable) {
+      reportWeatherTable = {
+        sky: parsed.weatherTable.sky || '[확인 필요]',
+        temp: parsed.weatherTable.temp || '[확인 필요]',
+        humidity: parsed.weatherTable.humidity || '[확인 필요]',
+        windDir: parsed.weatherTable.windDir || '[확인 필요]',
+        windSpeed: parsed.weatherTable.windSpeed || '[확인 필요]',
+        warning: parsed.weatherTable.warning || '해당 없음'
+      };
+    }
 
     const previewWrap = document.getElementById('reportDiagramPreviewWrap');
     const previewImg = document.getElementById('reportDiagramPreviewImg');
@@ -3808,7 +4062,7 @@ ${JSON.stringify(payload)}
     }
 
     document.getElementById('reportEditorBody').style.display = 'block';
-    statusEl.textContent = '✅ 초안 생성 완료! 내용을 자유롭게 수정한 뒤 아래 버튼으로 복사·저장하세요.';
+    statusEl.textContent = '✅ 서식 1 초안 생성 완료! [확인 필요] 항목이나 문구를 수정한 뒤 복사·저장하세요.';
   } catch (err) {
     console.error("AI 보고서 생성 오류:", err);
     statusEl.textContent = '❌ 보고서 생성에 실패했습니다.';
@@ -3819,68 +4073,157 @@ ${JSON.stringify(payload)}
   }
 }
 
-// 보고서 HTML 문자열 조합 (서식 복사 & 인쇄/PDF 공용)
+// 서울소방 서식 1 HTML 조립 (서식 복사 & 인쇄/PDF 공용)
 function buildReportHtml(includeImageForPrint = false) {
   const stats = collectBoardReportStats();
-  const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재조사 종합 보고서`;
+  const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재현장 조사서`;
   const s1 = document.getElementById('repSec1').value.trim();
   const s2 = document.getElementById('repSec2').value.trim();
   const s3 = document.getElementById('repSec3').value.trim();
   const s4 = document.getElementById('repSec4').value.trim();
+  const s5 = document.getElementById('repSec5').value.trim();
+  const s6 = document.getElementById('repSec6').value.trim();
   const nowStr = getDefaultTimeStr();
+  const includeAttachments = document.getElementById('chkIncludeAttachments')?.checked;
 
   const nl2br = (txt) => escapeHtml(txt).replace(/\n/g, '<br>');
-  const sootSummary = [
-    stats.sootHeavy.length ? `심함(${stats.sootHeavy.join(', ')})` : '',
-    stats.sootLight.length ? `경미(${stats.sootLight.join(', ')})` : ''
-  ].filter(Boolean).join(' / ') || '없음';
 
+  // Ⅲ-8. 층별 현황 표
+  const floorTableRows = (stats.floorRows.length ? stats.floorRows : [{ floor: '-', area: '[확인 필요]', status: '입력된 층별 현황 없음', teamsAndSearch: '-' }])
+    .map(r => `
+      <tr>
+        <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">${escapeHtml(r.floor)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center;">${escapeHtml(r.area)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px 8px;">${escapeHtml(r.status)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px 8px; font-size:11.5px;">${escapeHtml(r.teamsAndSearch)}</td>
+      </tr>
+    `).join('');
+
+  const floorTableHtml = `
+    <div style="font-size:13px; font-weight:bold; margin:10px 0 6px;">8. 층별 현황 (현황판 자동 집계)</div>
+    <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;">
+      <tr style="background:#e2e8f0;">
+        <th style="border:1px solid #94a3b8; padding:6px; width:12%;">층</th>
+        <th style="border:1px solid #94a3b8; padding:6px; width:16%;">면적(㎡)</th>
+        <th style="border:1px solid #94a3b8; padding:6px; width:46%;">피해 및 감식 현황</th>
+        <th style="border:1px solid #94a3b8; padding:6px; width:26%;">투입대 · 인명검색</th>
+      </tr>
+      ${floorTableRows}
+    </table>
+  `;
+
+  // Ⅳ-4. 단면도 이미지
   const imgHtml = (includeImageForPrint && document.getElementById('chkIncludeDiagram').checked && reportDiagramImg)
-    ? `<div style="margin:14px 0; text-align:center;">
-         <div style="font-size:12px; font-weight:bold; color:#475569; margin-bottom:6px;">[첨부] 공동주택 화재 현황 단면도</div>
+    ? `<div style="margin:12px 0; text-align:center;">
+         <div style="font-size:12.5px; font-weight:bold; color:#1e293b; margin-bottom:6px;">4. 위치도, 평면도 등 — (그림-1) 공동주택 화재 현황 단면도</div>
          <img src="${reportDiagramImg.dataUrl}" style="max-width:100%; border:1px solid #cbd5e1;">
        </div>`
-    : '';
+    : `<div style="font-size:12.5px; margin:8px 0; color:#475569;">4. 위치도, 평면도 등: [현황판 단면도·배치도·평면도 첨부]</div>`;
+
+  // Ⅳ-5. 기상상태 표
+  const w = reportWeatherTable;
+  const weatherTableHtml = `
+    <div style="font-size:13px; font-weight:bold; margin:10px 0 6px;">5. 기상상태</div>
+    <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px; text-align:center;">
+      <tr style="background:#e2e8f0;">
+        <th style="border:1px solid #94a3b8; padding:6px;">날씨</th>
+        <th style="border:1px solid #94a3b8; padding:6px;">온도</th>
+        <th style="border:1px solid #94a3b8; padding:6px;">습도</th>
+        <th style="border:1px solid #94a3b8; padding:6px;">풍향</th>
+        <th style="border:1px solid #94a3b8; padding:6px;">풍속</th>
+        <th style="border:1px solid #94a3b8; padding:6px;">기상 특보</th>
+      </tr>
+      <tr>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.sky)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.temp)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.humidity)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.windDir)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.windSpeed)}</td>
+        <td style="border:1px solid #94a3b8; padding:6px;">${escapeHtml(w.warning)}</td>
+      </tr>
+    </table>
+  `;
+
+  // 붙임 1 & 붙임 2
+  let attachmentsHtml = '';
+  if (includeAttachments) {
+    const affectedTables = (stats.affectedUnits.length ? stats.affectedUnits : [{
+      unit: '[확인 필요]', floor: '-', damageRealEstate: '[확인 필요]', damageMovables: '[확인 필요]', casualties: '[확인 필요]', memo: '[확인 필요]'
+    }]).map((item, idx) => `
+      <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+        <tr>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px; width:16%;">연번 ${idx + 1}</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px; width:34%;">위치: ${escapeHtml(stats.bldg)} ${escapeHtml(item.unit)}</td>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px; width:16%;">대상</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px; width:34%;">공동주택 (${escapeHtml(item.floor)})</td>
+        </tr>
+        <tr>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">소유자</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">[확인 필요 (○○년생)]</td>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">점유자</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">[확인 필요 (○○년생)]</td>
+        </tr>
+        <tr>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">부동산 피해</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">${escapeHtml(item.damageRealEstate)}</td>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">동산 피해</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">${escapeHtml(item.damageMovables)}</td>
+        </tr>
+        <tr>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">인명피해/대피</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">${escapeHtml(item.casualties)}</td>
+          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:5px 8px;">기타(감식메모)</th>
+          <td style="border:1px solid #94a3b8; padding:5px 8px;">${escapeHtml(item.memo)}</td>
+        </tr>
+      </table>
+    `).join('');
+
+    attachmentsHtml = `
+      <div style="page-break-before:always; margin-top:20px;">
+        <h3 style="font-size:15px; color:#1e293b; border-bottom:2px solid #1e293b; padding-bottom:4px;">붙임 1. 화재현장 사진</h3>
+        <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;">
+          <tr><td colspan="3" style="border:1px solid #94a3b8; height:150px; text-align:center; color:#64748b; background:#f8fafc;">[사진 1 삽입 영역 — 권장 147mm × 98mm / 1024×685px 이상]</td></tr>
+          <tr style="background:#e2e8f0;">
+            <th style="border:1px solid #94a3b8; padding:6px; width:18%;">사진 1</th>
+            <td style="border:1px solid #94a3b8; padding:6px; width:56%; background:#fff;">사진 제목: [확인 필요]</td>
+            <td style="border:1px solid #94a3b8; padding:6px; width:26%; background:#fff; text-align:center;">촬영날짜: '${nowStr.slice(2, 10).replace(/-/g, '.')}.</td>
+          </tr>
+          <tr><td colspan="3" style="border:1px solid #94a3b8; padding:8px;">○ 사진 설명: [현장 연소·그을음 상태 상세 기재]</td></tr>
+        </table>
+
+        <h3 style="font-size:15px; color:#1e293b; border-bottom:2px solid #1e293b; padding-bottom:4px; margin-top:20px;">붙임 2. 연소피해자 현황 (피해·대피 세대 자동 추출)</h3>
+        ${affectedTables}
+      </div>
+    `;
+  }
 
   return `
     <div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; color:#0f172a; line-height:1.6;">
-      <h2 style="text-align:center; font-size:20px; border-bottom:2px solid #1e293b; padding-bottom:8px; margin:0 0 12px 0;">${escapeHtml(title)}</h2>
-      <div style="text-align:right; font-size:11.5px; color:#475569; margin-bottom:10px;">작성일시: ${nowStr} | 작성자: ${escapeHtml(currentRole)}</div>
-      <table style="width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:16px;">
-        <tr>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; width:18%; text-align:left;">대상물</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px; width:32%;">${escapeHtml(stats.bldg)}</td>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; width:18%; text-align:left;">신고접수</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px; width:32%;">${escapeHtml(stats.dTime)}</td>
-        </tr>
-        <tr>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">진압경과</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">${escapeHtml(stats.milestones)}</td>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">통제현황</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">전기 ${escapeHtml(stats.elecStr)} / 가스 ${escapeHtml(stats.gasStr)}</td>
-        </tr>
-        <tr>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">발화·연소</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">발화: ${escapeHtml(stats.origins.join(', ') || '미상')} / 확대: ${escapeHtml(stats.spreads.join(', ') || '없음')}</td>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">그을음 피해</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">${escapeHtml(sootSummary)}</td>
-        </tr>
-        <tr>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">인명현황</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">총 대피 ${stats.totalEvacuated}명 (구조 ${stats.totalRescue}, 자력 ${stats.totalEvac}) / 자택대기 ${stats.totalClear}명</td>
-          <th style="border:1px solid #94a3b8; background:#e2e8f0; padding:6px 8px; text-align:left;">인명검색</th>
-          <td style="border:1px solid #94a3b8; padding:6px 8px;">${stats.searchCompleted} / ${stats.totalUnits}세대 (${stats.searchRate}%)</td>
-        </tr>
-      </table>
-      ${imgHtml}
-      <h3 style="font-size:14.5px; color:#1e293b; border-left:4px solid #1e293b; padding-left:8px; margin:16px 0 6px;">1. 화재 개요 및 대응 경과</h3>
+      <h2 style="text-align:center; font-size:20px; border-bottom:2.5px solid #1e293b; padding-bottom:8px; margin:0 0 8px 0;">${escapeHtml(title)}</h2>
+      <div style="text-align:right; font-size:11.5px; color:#475569; margin-bottom:14px;">초안 작성일시: ${nowStr} | 작성자: ${escapeHtml(currentRole)}</div>
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅰ. 화재발생 개요 &amp; Ⅱ. 화재조사 개요</h3>
       <div style="font-size:13px; margin-bottom:12px;">${nl2br(s1)}</div>
-      <h3 style="font-size:14.5px; color:#1e293b; border-left:4px solid #1e293b; padding-left:8px; margin:16px 0 6px;">2. 연소 및 그을음 확산 패턴 분석</h3>
-      <div style="font-size:13px; margin-bottom:12px;">${nl2br(s2)}</div>
-      <h3 style="font-size:14.5px; color:#1e293b; border-left:4px solid #1e293b; padding-left:8px; margin:16px 0 6px;">3. 인명피해·대피 및 인명검색 현황</h3>
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅲ. 화재건물(장소) 현황 &amp; Ⅳ. 화재현장 일반사항</h3>
+      <div style="font-size:13px; margin-bottom:10px;">${nl2br(s2)}</div>
+      ${floorTableHtml}
+      ${imgHtml}
+      ${weatherTableHtml}
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅴ. 초기상황 및 소방활동 사항</h3>
       <div style="font-size:13px; margin-bottom:12px;">${nl2br(s3)}</div>
-      <h3 style="font-size:14.5px; color:#1e293b; border-left:4px solid #1e293b; padding-left:8px; margin:16px 0 6px;">4. 초동 감식 소견 및 추가 확인 사항</h3>
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅵ. 발화지점 판정</h3>
       <div style="font-size:13px; margin-bottom:12px;">${nl2br(s4)}</div>
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅶ. 화재원인 검토</h3>
+      <div style="font-size:13px; margin-bottom:12px;">${nl2br(s5)}</div>
+
+      <h3 style="font-size:14.5px; color:#1e293b; background:#f1f5f9; border-left:4px solid #1e293b; padding:5px 8px; margin:14px 0 8px;">Ⅷ. 종합적 결론</h3>
+      <div style="font-size:13px; margin-bottom:12px;">${nl2br(s6)}</div>
+
+      ${attachmentsHtml}
     </div>
   `;
 }
@@ -3892,9 +4235,11 @@ async function copyFormattedReport() {
   const s2 = document.getElementById('repSec2').value.trim();
   const s3 = document.getElementById('repSec3').value.trim();
   const s4 = document.getElementById('repSec4').value.trim();
+  const s5 = document.getElementById('repSec5').value.trim();
+  const s6 = document.getElementById('repSec6').value.trim();
 
   const htmlStr = buildReportHtml(false);
-  const plainStr = `${title}\n\n[1. 화재 개요 및 대응 경과]\n${s1}\n\n[2. 연소 및 그을음 확산 패턴 분석]\n${s2}\n\n[3. 인명피해·대피 및 인명검색 현황]\n${s3}\n\n[4. 초동 감식 소견 및 추가 확인 사항]\n${s4}`;
+  const plainStr = `${title}\n\n[Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요]\n${s1}\n\n[Ⅲ. 화재건물 현황 & Ⅳ. 화재현장 일반사항]\n${s2}\n\n[Ⅴ. 초기상황 및 소방활동 사항]\n${s3}\n\n[Ⅵ. 발화지점 판정]\n${s4}\n\n[Ⅶ. 화재원인 검토]\n${s5}\n\n[Ⅷ. 종합적 결론]\n${s6}`;
 
   try {
     if (navigator.clipboard && window.ClipboardItem) {
@@ -3903,7 +4248,7 @@ async function copyFormattedReport() {
         'text/plain': new Blob([plainStr], { type: 'text/plain' })
       });
       await navigator.clipboard.write([item]);
-      alert("✅ 표와 서식이 포함된 보고서가 복사되었습니다.\n한글(HWP)이나 워드 문서에서 붙여넣기(Ctrl+V) 하세요.");
+      alert("✅ 서식 1 표와 내용이 복사되었습니다.\n한글(HWP)이나 워드 문서에서 붙여넣기(Ctrl+V) 하세요.");
       return;
     }
   } catch (e) {
@@ -3927,7 +4272,7 @@ function dataUrlToUint8Array(dataUrl) {
   return bytes;
 }
 
-// [내보내기 2] 정식 워드(.docx) 파일 다운로드 (한글/워드 완벽 호환 + 단면도 포함)
+// [내보내기 2] 서울소방 서식 1 정식 워드(.docx) 다운로드 (한글 HWP 완벽 호환)
 async function downloadDocxReport() {
   if (!window.docx) {
     return alert("워드(.docx) 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침 후 다시 시도해주세요.");
@@ -3936,69 +4281,111 @@ async function downloadDocxReport() {
   try {
     const {
       Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-      ImageRun, AlignmentType, WidthType, BorderStyle, ShadingType
+      ImageRun, AlignmentType, WidthType, BorderStyle, ShadingType, PageBreak
     } = window.docx;
 
     const stats = collectBoardReportStats();
-    const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재조사 종합 보고서`;
+    const title = document.getElementById('repTitle').value.trim() || `${stats.bldg} 화재현장 조사서`;
     const nowStr = getDefaultTimeStr();
-    const sootSummary = [
-      stats.sootHeavy.length ? `심함(${stats.sootHeavy.join(', ')})` : '',
-      stats.sootLight.length ? `경미(${stats.sootLight.join(', ')})` : ''
-    ].filter(Boolean).join(' / ') || '없음';
+    const dateDot = `'${nowStr.slice(2, 10).replace(/-/g, '.')}.`;
+    const includeAttachments = document.getElementById('chkIncludeAttachments')?.checked;
 
-    const makeCell = (text, isHeader = false, widthPct = 25) => new TableCell({
+    const makeCell = (text, isHeader = false, widthPct = 25, align = AlignmentType.LEFT, colSpan = 1) => new TableCell({
+      columnSpan: colSpan,
       width: { size: widthPct, type: WidthType.PERCENTAGE },
       shading: isHeader ? { type: ShadingType.CLEAR, fill: 'E2E8F0' } : undefined,
-      margins: { top: 80, bottom: 80, left: 110, right: 110 },
+      margins: { top: 75, bottom: 75, left: 100, right: 100 },
       children: [new Paragraph({
+        alignment: align,
         children: [new TextRun({ text: String(text || '-'), font: '맑은 고딕', size: 19, bold: isHeader })]
       })]
     });
 
-    const summaryTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [
-        new TableRow({ children: [makeCell('대상물', true, 18), makeCell(stats.bldg, false, 32), makeCell('신고접수', true, 18), makeCell(stats.dTime, false, 32)] }),
-        new TableRow({ children: [makeCell('진압경과', true, 18), makeCell(stats.milestones, false, 32), makeCell('통제현황', true, 18), makeCell(`전기 ${stats.elecStr} / 가스 ${stats.gasStr}`, false, 32)] }),
-        new TableRow({ children: [makeCell('발화·연소', true, 18), makeCell(`발화: ${stats.origins.join(', ') || '미상'} / 확대: ${stats.spreads.join(', ') || '없음'}`, false, 32), makeCell('그을음 피해', true, 18), makeCell(sootSummary, false, 32)] }),
-        new TableRow({ children: [makeCell('인명현황', true, 18), makeCell(`총 대피 ${stats.totalEvacuated}명 (구조 ${stats.totalRescue}, 자력 ${stats.totalEvac}) / 자택대기 ${stats.totalClear}명`, false, 32), makeCell('인명검색', true, 18), makeCell(`${stats.searchCompleted} / ${stats.totalUnits}세대 (${stats.searchRate}%)`, false, 32)] })
-      ]
-    });
+    const addSectionHeading = (arr, headingText) => {
+      arr.push(new Paragraph({
+        spacing: { before: 240, after: 100 },
+        shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+        border: { left: { color: '1E293B', space: 6, style: BorderStyle.SINGLE, size: 18 } },
+        children: [new TextRun({ text: headingText, font: '맑은 고딕', size: 24, bold: true, color: '1E293B' })]
+      }));
+    };
+
+    const addMultilineText = (arr, rawText) => {
+      String(rawText || '').split('\n').forEach(line => {
+        arr.push(new Paragraph({
+          spacing: { after: 75 },
+          children: [new TextRun({ text: line, font: '맑은 고딕', size: 20, color: '0F172A' })]
+        }));
+      });
+    };
 
     const children = [
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { after: 120 },
-        border: { bottom: { color: '1E293B', space: 6, style: BorderStyle.SINGLE, size: 12 } },
+        spacing: { after: 100 },
+        border: { bottom: { color: '1E293B', space: 6, style: BorderStyle.SINGLE, size: 14 } },
         children: [new TextRun({ text: title, font: '맑은 고딕', size: 32, bold: true, color: '0F172A' })]
       }),
       new Paragraph({
         alignment: AlignmentType.RIGHT,
-        spacing: { after: 160 },
-        children: [new TextRun({ text: `작성일시: ${nowStr} | 작성자: ${currentRole}`, font: '맑은 고딕', size: 18, color: '475569' })]
-      }),
-      summaryTable
+        spacing: { after: 140 },
+        children: [new TextRun({ text: `초안 작성일시: ${nowStr} | 작성자: ${currentRole}`, font: '맑은 고딕', size: 18, color: '475569' })]
+      })
     ];
 
-    // 단면도 이미지 삽입
+    // Ⅰ~Ⅱ
+    addSectionHeading(children, 'Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요');
+    addMultilineText(children, document.getElementById('repSec1').value);
+
+    // Ⅲ~Ⅳ
+    addSectionHeading(children, 'Ⅲ. 화재건물(장소) 현황 & Ⅳ. 화재현장 일반사항');
+    addMultilineText(children, document.getElementById('repSec2').value);
+
+    // Ⅲ-8. 층별 현황 표
+    children.push(new Paragraph({
+      spacing: { before: 140, after: 60 },
+      children: [new TextRun({ text: '8. 층별 현황 (현황판 자동 집계)', font: '맑은 고딕', size: 21, bold: true, color: '1E293B' })]
+    }));
+    const flData = stats.floorRows.length ? stats.floorRows : [{ floor: '-', area: '[확인 필요]', status: '입력된 층별 현황 없음', teamsAndSearch: '-' }];
+    children.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            makeCell('층', true, 12, AlignmentType.CENTER),
+            makeCell('면적(㎡)', true, 16, AlignmentType.CENTER),
+            makeCell('피해 및 감식 현황', true, 46, AlignmentType.CENTER),
+            makeCell('투입대 · 인명검색', true, 26, AlignmentType.CENTER)
+          ]
+        }),
+        ...flData.map(r => new TableRow({
+          children: [
+            makeCell(r.floor, false, 12, AlignmentType.CENTER),
+            makeCell(r.area, false, 16, AlignmentType.CENTER),
+            makeCell(r.status, false, 46, AlignmentType.LEFT),
+            makeCell(r.teamsAndSearch, false, 26, AlignmentType.LEFT)
+          ]
+        }))
+      ]
+    }));
+
+    // Ⅳ-4. 위치도·평면도(단면도 이미지 삽입)
     if (document.getElementById('chkIncludeDiagram').checked && reportDiagramImg && reportDiagramImg.dataUrl) {
       let imgW = 560;
       let imgH = Math.round(imgW * (reportDiagramImg.height / reportDiagramImg.width));
-      if (imgH > 640) {
-        imgH = 640;
+      if (imgH > 620) {
+        imgH = 620;
         imgW = Math.round(imgH * (reportDiagramImg.width / reportDiagramImg.height));
       }
-
       children.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 200, after: 80 },
-          children: [new TextRun({ text: '[첨부] 공동주택 화재 현황 단면도', font: '맑은 고딕', size: 20, bold: true, color: '475569' })]
+          spacing: { before: 180, after: 80 },
+          children: [new TextRun({ text: '4. 위치도, 평면도 등 — (그림-1) 공동주택 화재 현황 단면도', font: '맑은 고딕', size: 20, bold: true, color: '1E293B' })]
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { after: 160 },
+          spacing: { after: 140 },
           children: [new ImageRun({
             data: dataUrlToUint8Array(reportDiagramImg.dataUrl),
             transformation: { width: imgW, height: imgH }
@@ -4007,32 +4394,141 @@ async function downloadDocxReport() {
       );
     }
 
-    const sectionsData = [
-      { heading: '1. 화재 개요 및 대응 경과', text: document.getElementById('repSec1').value },
-      { heading: '2. 연소 및 그을음 확산 패턴 분석', text: document.getElementById('repSec2').value },
-      { heading: '3. 인명피해·대피 및 인명검색 현황', text: document.getElementById('repSec3').value },
-      { heading: '4. 초동 감식 소견 및 추가 확인 사항', text: document.getElementById('repSec4').value }
-    ];
+    // Ⅳ-5. 기상상태 표
+    const w = reportWeatherTable;
+    children.push(new Paragraph({
+      spacing: { before: 140, after: 60 },
+      children: [new TextRun({ text: '5. 기상상태', font: '맑은 고딕', size: 21, bold: true, color: '1E293B' })]
+    }));
+    children.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            makeCell('날씨', true, 16, AlignmentType.CENTER),
+            makeCell('온도', true, 16, AlignmentType.CENTER),
+            makeCell('습도', true, 16, AlignmentType.CENTER),
+            makeCell('풍향', true, 16, AlignmentType.CENTER),
+            makeCell('풍속', true, 16, AlignmentType.CENTER),
+            makeCell('기상 특보', true, 20, AlignmentType.CENTER)
+          ]
+        }),
+        new TableRow({
+          children: [
+            makeCell(w.sky, false, 16, AlignmentType.CENTER),
+            makeCell(w.temp, false, 16, AlignmentType.CENTER),
+            makeCell(w.humidity, false, 16, AlignmentType.CENTER),
+            makeCell(w.windDir, false, 16, AlignmentType.CENTER),
+            makeCell(w.windSpeed, false, 16, AlignmentType.CENTER),
+            makeCell(w.warning, false, 20, AlignmentType.CENTER)
+          ]
+        })
+      ]
+    }));
 
-    sectionsData.forEach(sec => {
-      children.push(new Paragraph({
-        spacing: { before: 240, after: 100 },
-        border: { bottom: { color: 'CBD5E1', space: 4, style: BorderStyle.SINGLE, size: 6 } },
-        children: [new TextRun({ text: sec.heading, font: '맑은 고딕', size: 24, bold: true, color: '1E293B' })]
-      }));
+    // Ⅴ ~ Ⅷ
+    addSectionHeading(children, 'Ⅴ. 초기상황 및 소방활동 사항');
+    addMultilineText(children, document.getElementById('repSec3').value);
 
-      const lines = String(sec.text || '').split('\n');
-      lines.forEach(line => {
-        children.push(new Paragraph({
-          spacing: { after: 80 },
-          children: [new TextRun({ text: line, font: '맑은 고딕', size: 20, color: '0F172A' })]
+    addSectionHeading(children, 'Ⅵ. 발화지점 판정');
+    addMultilineText(children, document.getElementById('repSec4').value);
+
+    addSectionHeading(children, 'Ⅶ. 화재원인 검토');
+    addMultilineText(children, document.getElementById('repSec5').value);
+
+    addSectionHeading(children, 'Ⅷ. 종합적 결론');
+    addMultilineText(children, document.getElementById('repSec6').value);
+
+    // 붙임 1 & 붙임 2
+    if (includeAttachments) {
+      children.push(new Paragraph({ children: [new PageBreak()] }));
+
+      // 붙임 1: 화재현장 사진 대지 틀 (2칸 기본 제공)
+      addSectionHeading(children, '붙임 1. 화재현장 사진');
+      [1, 2].forEach(num => {
+        children.push(new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({
+              children: [new TableCell({
+                columnSpan: 3,
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+                margins: { top: 600, bottom: 600, left: 120, right: 120 },
+                children: [new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: `[사진 ${num} 삽입 영역 — 가로 147mm × 세로 98mm / 해상도 1024×685 이상 권장]`, font: '맑은 고딕', size: 18, color: '64748B' })]
+                })]
+              })]
+            }),
+            new TableRow({
+              children: [
+                makeCell(`사진 ${num}`, true, 18, AlignmentType.CENTER),
+                makeCell('사진 제목: [확인 필요]', false, 56, AlignmentType.LEFT),
+                makeCell(`촬영날짜: ${dateDot}`, false, 26, AlignmentType.CENTER)
+              ]
+            }),
+            new TableRow({
+              children: [makeCell('○ 사진 설명: [현장 연소·그을음·증거물 관찰 내용 기재]', false, 100, AlignmentType.LEFT, 3)]
+            })
+          ]
         }));
+        children.push(new Paragraph({ spacing: { after: 160 }, children: [] }));
       });
-    });
+
+      // 붙임 2: 연소피해자 현황 (피해 세대 자동 생성)
+      children.push(new Paragraph({ children: [new PageBreak()] }));
+      addSectionHeading(children, '붙임 2. 연소피해자 현황');
+
+      const affected = stats.affectedUnits.length ? stats.affectedUnits : [{
+        unit: '[확인 필요]', floor: '-', damageRealEstate: '[확인 필요]', damageMovables: '[확인 필요]', casualties: '[확인 필요]', memo: '[확인 필요]'
+      }];
+
+      affected.forEach((item, idx) => {
+        children.push(new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({
+              children: [
+                makeCell(`연번 ${idx + 1}`, true, 18, AlignmentType.CENTER),
+                makeCell(`위치: ${stats.bldg} ${item.unit}`, false, 32),
+                makeCell('대상', true, 18, AlignmentType.CENTER),
+                makeCell(`공동주택 (${item.floor})`, false, 32)
+              ]
+            }),
+            new TableRow({
+              children: [
+                makeCell('소유자', true, 18, AlignmentType.CENTER),
+                makeCell('[확인 필요 (○○년생)]', false, 32),
+                makeCell('점유자', true, 18, AlignmentType.CENTER),
+                makeCell('[확인 필요 (○○년생)]', false, 32)
+              ]
+            }),
+            new TableRow({
+              children: [
+                makeCell('부동산 피해', true, 18, AlignmentType.CENTER),
+                makeCell(item.damageRealEstate, false, 32),
+                makeCell('동산 피해', true, 18, AlignmentType.CENTER),
+                makeCell(item.damageMovables, false, 32)
+              ]
+            }),
+            new TableRow({
+              children: [
+                makeCell('인명피해/대피', true, 18, AlignmentType.CENTER),
+                makeCell(item.casualties, false, 32),
+                makeCell('기타(감식메모)', true, 18, AlignmentType.CENTER),
+                makeCell(item.memo, false, 32)
+              ]
+            })
+          ]
+        }));
+        children.push(new Paragraph({ spacing: { after: 140 }, children: [] }));
+      });
+    }
 
     const doc = new Document({
       sections: [{
-        properties: { page: { margin: { top: 1000, right: 1000, bottom: 1000, left: 1000 } } },
+        properties: { page: { margin: { top: 900, right: 900, bottom: 900, left: 900 } } },
         children
       }]
     });
@@ -4041,7 +4537,7 @@ async function downloadDocxReport() {
     const now = new Date();
     const dateTag = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
     const safeBldg = stats.bldg.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 20) || '공동주택';
-    const fileName = `화재조사종합보고서_${safeBldg}_${dateTag}.docx`;
+    const fileName = `화재현장조사서_서식1_${safeBldg}_${dateTag}.docx`;
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -4052,7 +4548,7 @@ async function downloadDocxReport() {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 3000);
 
-    alert(`✅ 워드 보고서 저장 완료!\n파일명: [${fileName}]\n\n한글(HWP)이나 워드에서 바로 열어 수정하실 수 있습니다.`);
+    alert(`✅ 서울소방 서식 1 워드 파일 저장 완료!\n파일명: [${fileName}]\n\n한글(HWP)에서 바로 열어 [확인 필요] 항목과 사진을 보완하실 수 있습니다.`);
   } catch (err) {
     console.error("DOCX 생성 실패:", err);
     alert("❌ 워드(.docx) 파일 생성 중 오류가 발생했습니다.\n(" + err.message + ")");
@@ -4072,9 +4568,9 @@ function printAiReport() {
     <html lang="ko">
     <head>
       <meta charset="UTF-8">
-      <title>화재조사 종합 보고서 인쇄</title>
+      <title>화재현장 조사서 (서식 1) 인쇄</title>
       <style>
-        @page { size: A4; margin: 16mm; }
+        @page { size: A4; margin: 15mm; }
         body { margin: 0; padding: 16px; background: #fff; }
         @media print { body { padding: 0; } }
       </style>
