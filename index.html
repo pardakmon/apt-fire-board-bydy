@@ -408,6 +408,79 @@
       padding: 4px !important;
     }
   }
+
+  #btnVoiceAI {
+    position: fixed;
+    bottom: 82px;
+    right: 20px;
+    z-index: 9998;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff;
+    border: none;
+    border-radius: 30px;
+    padding: 13px 20px;
+    font-size: 14.5px;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  #btnVoiceAI:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45); }
+  #btnVoiceAI:active { transform: scale(0.96); }
+
+  .voice-mic-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 800;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 2px solid #93c5fd;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .voice-mic-btn.recording {
+    background: #fee2e2;
+    color: #dc2626;
+    border-color: #ef4444;
+    animation: voicePulse 1.2s infinite;
+  }
+  @keyframes voicePulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+    70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+  #voiceTranscript {
+    width: 100%;
+    min-height: 84px;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    line-height: 1.5;
+    box-sizing: border-box;
+  }
+  #voiceTranscript:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+  .ai-preview-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #2563eb;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #1e293b;
+    margin-top: 12px;
+    display: none;
+  }
+  
 </style>
 </head>
 <body>
@@ -774,6 +847,50 @@
       <button type="button" style="background:#ffffff; color:#10b981; border:1px solid #34d399; font-weight:bold;" onclick="captureBoard()">📷 전체 화면 캡처</button>
       <button type="button" class="danger" id="btnResetDB" onclick="resetAll()">초기화 (DB 삭제)</button>
     </div>
+
+    <button type="button" id="btnVoiceAI" onclick="openVoiceModal()" data-html2canvas-ignore="true">
+      🎙️ AI 음성 입력
+    </button>
+
+    <div id="voiceOverlay" class="overlay" style="display:none; z-index:35000;" onclick="if(event.target===this) closeVoiceModal()" data-html2canvas-ignore="true">
+      <div class="modal" style="width:94vw; max-width:440px; padding:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--navy); padding-bottom:10px; margin-bottom:14px;">
+          <h3 style="margin:0; font-size:16px; color:var(--navy); font-weight:800;">🎙️ AI 음성 현황판 입력</h3>
+          <button type="button" class="small secondary" onclick="closeVoiceModal()">닫기</button>
+        </div>
+
+        <details id="apiKeyDetails" style="margin-bottom:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; font-size:12px;">
+          <summary style="cursor:pointer; font-weight:700; color:#475569;">🔑 Gemini API 키 설정 (최초 1회 입력)</summary>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <input type="password" id="geminiApiKeyInput" placeholder="AIza... 키 붙여넣기" style="flex:1; padding:6px 8px; font-size:12px;">
+            <button type="button" class="small" onclick="saveGeminiApiKey()" style="padding:6px 10px; white-space:nowrap;">저장</button>
+          </div>
+          <div style="font-size:11px; color:#64748b; margin-top:4px;">※ 키는 서버가 아닌 현재 기기 브라우저에만 저장됩니다.</div>
+        </details>
+
+        <button type="button" id="btnToggleMic" class="voice-mic-btn" onclick="toggleVoiceRecognition()">
+          🎙️ 터치하고 말씀하세요
+        </button>
+        <div id="voiceStatusText" style="font-size:11.5px; color:#64748b; margin:6px 0 8px; text-align:center; font-weight:600;">
+          예: "502호 발화지점, 인명검색완료. 602호 자력대피 2명 연기흡입. 전기차단 완료"
+        </div>
+
+        <textarea id="voiceTranscript" placeholder="음성 인식 내용이 여기에 표시됩니다. 오타가 있으면 직접 수정할 수 있습니다."></textarea>
+
+        <button type="button" id="btnAnalyzeVoice" onclick="analyzeVoiceWithAI()" style="width:100%; margin-top:10px; background:var(--navy); padding:12px; font-size:14px;">
+          ✨ AI 분석하기
+        </button>
+
+        <div id="aiPreviewBox" class="ai-preview-box">
+          <div style="font-weight:800; color:#1d4ed8; margin-bottom:6px;">📋 반영 예정 내역 확인</div>
+          <div id="aiPreviewContent"></div>
+          <button type="button" onclick="applyVoiceUpdates()" style="width:100%; margin-top:12px; background:#16a34a; padding:12px; font-size:14.5px; font-weight:800;">
+            ✅ 현황판에 반영하기
+          </button>
+        </div>
+      </div>
+    </div>
+    
   </div>
 </div>
 
@@ -2829,6 +2946,365 @@ window.clearFloorTeams = function() {
   saveFloorTeams(currentFloorTeamIdx, []);
   writeLog('층별 투입대 초기화', `${flName}층 투입대 전체 비움`);
 };
+
+let voiceRecognition = null;
+let isVoiceRecording = false;
+let pendingAiResult = null;
+
+function openVoiceModal() {
+  if (isReadOnly) {
+    alert("👀 관전 모드에서는 AI 음성 입력을 사용할 수 없습니다.");
+    return;
+  }
+  if (!floors || floors.length === 0) {
+    alert("먼저 현황판 표를 생성해주세요.");
+    return;
+  }
+
+  const savedKey = localStorage.getItem('gemini_api_key') || '';
+  const keyInput = document.getElementById('geminiApiKeyInput');
+  const keyDetails = document.getElementById('apiKeyDetails');
+  if (keyInput) keyInput.value = savedKey;
+  if (keyDetails) keyDetails.open = !savedKey;
+
+  pendingAiResult = null;
+  document.getElementById('aiPreviewBox').style.display = 'none';
+  document.getElementById('voiceOverlay').style.display = 'flex';
+}
+
+function closeVoiceModal() {
+  stopVoiceRecognition();
+  document.getElementById('voiceOverlay').style.display = 'none';
+}
+
+function saveGeminiApiKey() {
+  const val = document.getElementById('geminiApiKeyInput').value.trim();
+  if (!val) return alert("API 키를 입력해주세요.");
+  localStorage.setItem('gemini_api_key', val);
+  document.getElementById('apiKeyDetails').open = false;
+  alert("✅ Gemini API 키가 이 기기에 저장되었습니다.");
+}
+
+function toggleVoiceRecognition() {
+  if (isVoiceRecording) {
+    stopVoiceRecognition();
+  } else {
+    startVoiceRecognition();
+  }
+}
+
+function startVoiceRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert("이 브라우저에서는 음성 인식을 지원하지 않습니다.\n(Chrome, Edge, Safari 최신 버전을 이용하시거나 아래 칸에 직접 입력해주세요.)");
+    return;
+  }
+
+  voiceRecognition = new SpeechRecognition();
+  voiceRecognition.lang = 'ko-KR';
+  voiceRecognition.continuous = true;
+  voiceRecognition.interimResults = true;
+
+  const transcriptEl = document.getElementById('voiceTranscript');
+  const btnMic = document.getElementById('btnToggleMic');
+  const statusEl = document.getElementById('voiceStatusText');
+  const baseText = transcriptEl.value.trim() ? transcriptEl.value.trim() + ' ' : '';
+
+  voiceRecognition.onstart = () => {
+    isVoiceRecording = true;
+    btnMic.classList.add('recording');
+    btnMic.textContent = '⏹️ 녹음 중... (터치하여 종료)';
+    statusEl.textContent = '🔴 듣고 있습니다. 현장 상황을 편하게 말씀하세요.';
+  };
+
+  voiceRecognition.onresult = (event) => {
+    let interim = '';
+    let finalStr = '';
+    for (let i = 0; i < event.results.length; i++) {
+      if (event.results[i].isFinal) {
+        finalStr += event.results[i][0].transcript + ' ';
+      } else {
+        interim += event.results[i][0].transcript;
+      }
+    }
+    transcriptEl.value = (baseText + finalStr + interim).trim();
+  };
+
+  voiceRecognition.onerror = (event) => {
+    console.error('음성 인식 오류:', event.error);
+    if (event.error === 'not-allowed') {
+      alert("마이크 권한이 차단되어 있습니다. 브라우저 설정에서 마이크를 허용해주세요.");
+    }
+    stopVoiceRecognition();
+  };
+
+  voiceRecognition.onend = () => {
+    stopVoiceRecognition();
+  };
+
+  voiceRecognition.start();
+}
+
+function stopVoiceRecognition() {
+  isVoiceRecording = false;
+  if (voiceRecognition) {
+    try { voiceRecognition.stop(); } catch (e) {}
+    voiceRecognition = null;
+  }
+  const btnMic = document.getElementById('btnToggleMic');
+  const statusEl = document.getElementById('voiceStatusText');
+  if (btnMic) {
+    btnMic.classList.remove('recording');
+    btnMic.textContent = '🎙️ 터치하고 말씀하세요';
+  }
+  if (statusEl) {
+    statusEl.textContent = '녹음이 종료되었습니다. 내용을 확인한 뒤 [✨ AI 분석하기]를 누르세요.';
+  }
+}
+
+async function analyzeVoiceWithAI() {
+  stopVoiceRecognition();
+
+  const apiKey = localStorage.getItem('gemini_api_key') || document.getElementById('geminiApiKeyInput').value.trim();
+  if (!apiKey) {
+    document.getElementById('apiKeyDetails').open = true;
+    return alert("먼저 Gemini API 키를 입력하고 저장해주세요.");
+  }
+
+  const text = document.getElementById('voiceTranscript').value.trim();
+  if (!text) return alert("분석할 음성 내용이나 텍스트가 없습니다.");
+
+  const btn = document.getElementById('btnAnalyzeVoice');
+  const origBtnText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ AI가 현장 내용을 분석 중...';
+
+  const boardContext = floors.map(fl => ({
+    floor: fl.floor,
+    units: (fl.units || []).map(u => String(u.no).replace(/\u200B/g, ''))
+  }));
+
+  const prompt = `당신은 소방 재난조사팀 공동주택 화재 현황판 입력 AI 비서입니다.
+아래 [현재 건물 구조]와 [현장 음성 텍스트]를 분석하여, 현황판에 반영할 JSON 데이터만 정확하게 추출하세요.
+
+[현재 건물 구조]
+${JSON.stringify(boardContext)}
+
+[현장 음성 텍스트]
+"${text}"
+
+[규칙]
+1. 언급되지 않은 필드는 반드시 null (배열은 빈 배열 [])로 두세요. 기존 데이터를 지우지 않기 위함입니다.
+2. unitNo는 [현재 건물 구조]에 있는 호수 문자열과 최대한 일치시키세요 (예: "502호" -> "502").
+3. floor는 "층"을 뺀 층 이름(예: "5", "F", "옥상")으로 적으세요.
+4. stamp는 "오인"이면 "oin", "초진"이면 "chojin", "완진"이면 "wanjin", 해당 없으면 null로 하세요.
+5. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 자연스럽게 정리하세요.
+
+[출력 JSON 스키마]
+{
+  "summary": "변경 사항 한 줄 요약 (한국어)",
+  "unitUpdates": [
+    {
+      "unitNo": "502",
+      "origin": true/false/null,
+      "spread": true/false/null,
+      "isLocked": true/false/null,
+      "isSearchCompleted": true/false/null,
+      "clearCount": 숫자 또는 null,
+      "evacCount": 숫자 또는 null,
+      "rescueCount": 숫자 또는 null,
+      "evacDetails": ["메모"],
+      "rescueDetails": ["메모"]
+    }
+  ],
+  "floorUpdates": [
+    {
+      "floor": "5",
+      "noIssue": true/false/null,
+      "addTeams": ["영등포P"]
+    }
+  ],
+  "globalUpdates": {
+    "elec": true/false/null,
+    "gas": true/false/null,
+    "stamp": "oin" | "chojin" | "wanjin" | null,
+    "addStandbyTeams": ["구로R"]
+  }
+}`;
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1
+        }
+      })
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawJson) throw new Error("AI 응답이 비어 있습니다.");
+
+    const parsed = JSON.parse(rawJson);
+    pendingAiResult = parsed;
+    renderAiPreview(parsed);
+  } catch (err) {
+    console.error("AI 분석 실패:", err);
+    alert("❌ AI 분석 중 오류가 발생했습니다.\n(" + err.message + ")");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origBtnText;
+  }
+}
+
+function renderAiPreview(data) {
+  const lines = [];
+
+  (data.unitUpdates || []).forEach(u => {
+    const tags = [];
+    if (u.origin === true) tags.push('🔥발화지점');
+    if (u.spread === true) tags.push('💥연소확대');
+    if (u.isLocked === true) tags.push('🔒문잠김');
+    if (u.isSearchCompleted === true) tags.push('✅인명검색완료');
+    if (u.clearCount != null) tags.push(`🏠자택대기 ${u.clearCount}명`);
+    if (u.evacCount != null) tags.push(`🏃자력대피 ${u.evacCount}명`);
+    if (u.rescueCount != null) tags.push(`🚁구조 ${u.rescueCount}명`);
+    if (u.evacDetails?.length) tags.push(`대피메모(${u.evacDetails.join(', ')})`);
+    if (u.rescueDetails?.length) tags.push(`구조메모(${u.rescueDetails.join(', ')})`);
+    if (tags.length) lines.push(`• <b>${u.unitNo}호</b>: ${tags.join(', ')}`);
+  });
+
+  (data.floorUpdates || []).forEach(fl => {
+    const tags = [];
+    if (fl.noIssue === true) tags.push('✅특이사항 없음');
+    if (fl.noIssue === false) tags.push('특이사항 없음 해제');
+    if (fl.addTeams?.length) tags.push(`🚒투입대 추가(${fl.addTeams.join(', ')})`);
+    if (tags.length) lines.push(`• <b>${fl.floor}층</b>: ${tags.join(', ')}`);
+  });
+
+  const g = data.globalUpdates || {};
+  if (g.elec === true) lines.push('• ⚡ <b>전기차단 완료</b>');
+  if (g.elec === false) lines.push('• ⚡ <b>전기차단 해제</b>');
+  if (g.gas === true) lines.push('• 💨 <b>가스차단 완료</b>');
+  if (g.gas === false) lines.push('• 💨 <b>가스차단 해제</b>');
+  if (g.stamp) {
+    const mapLabel = { oin: '오인', chojin: '초진', wanjin: '완진' };
+    lines.push(`• ⏱️ <b>${mapLabel[g.stamp] || g.stamp}</b> 현재 시간 기록`);
+  }
+  if (g.addStandbyTeams?.length) {
+    lines.push(`• 🅿️ <b>직전대기 추가</b>: ${g.addStandbyTeams.join(', ')}`);
+  }
+
+  const contentEl = document.getElementById('aiPreviewContent');
+  if (lines.length === 0) {
+    contentEl.innerHTML = '<div style="color:#64748b;">추출된 현황판 변경 항목이 없습니다. 호수나 상태를 조금 더 구체적으로 말씀해 주세요.</div>';
+  } else {
+    contentEl.innerHTML = lines.join('<br>');
+  }
+  document.getElementById('aiPreviewBox').style.display = 'block';
+}
+
+function applyVoiceUpdates() {
+  if (!pendingAiResult || isReadOnly) return;
+
+  const now = new Date();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const notFoundUnits = [];
+
+  (pendingAiResult.unitUpdates || []).forEach(upd => {
+    const targetNo = String(upd.unitNo || '').replace(/호/g, '').replace(/\u200B/g, '').trim();
+    let matched = false;
+
+    floors.forEach(fl => {
+      (fl.units || []).forEach(u => {
+        const cleanNo = String(u.no).replace(/\u200B/g, '').trim();
+        if (cleanNo === targetNo) {
+          matched = true;
+          if (upd.origin !== null && upd.origin !== undefined) u.origin = Boolean(upd.origin);
+          if (upd.spread !== null && upd.spread !== undefined) u.spread = Boolean(upd.spread);
+          if (upd.isLocked !== null && upd.isLocked !== undefined) u.isLocked = Boolean(upd.isLocked);
+          if (upd.isSearchCompleted !== null && upd.isSearchCompleted !== undefined) u.isSearchCompleted = Boolean(upd.isSearchCompleted);
+          if (upd.clearCount !== null && upd.clearCount !== undefined) u.clearCount = Math.max(0, parseInt(upd.clearCount) || 0);
+          if (upd.evacCount !== null && upd.evacCount !== undefined) u.evacCount = Math.max(0, parseInt(upd.evacCount) || 0);
+          if (upd.rescueCount !== null && upd.rescueCount !== undefined) u.rescueCount = Math.max(0, parseInt(upd.rescueCount) || 0);
+
+          if (Array.isArray(upd.evacDetails) && upd.evacDetails.length) {
+            u.evacDetails = Array.isArray(u.evacDetails) ? u.evacDetails : [];
+            upd.evacDetails.forEach(d => { if (d && !u.evacDetails.includes(d)) u.evacDetails.push(d); });
+          }
+          if (Array.isArray(upd.rescueDetails) && upd.rescueDetails.length) {
+            u.rescueDetails = Array.isArray(u.rescueDetails) ? u.rescueDetails : [];
+            upd.rescueDetails.forEach(d => { if (d && !u.rescueDetails.includes(d)) u.rescueDetails.push(d); });
+          }
+
+          u.lastUpdatedTime = timeStr;
+          u.lastUpdatedBy = currentRole;
+        }
+      });
+    });
+
+    if (!matched && targetNo) notFoundUnits.push(targetNo + '호');
+  });
+
+  (pendingAiResult.floorUpdates || []).forEach(flUpd => {
+    const targetFl = String(flUpd.floor || '').replace(/층/g, '').trim();
+    floors.forEach(fl => {
+      if (String(fl.floor).replace(/층/g, '').trim() === targetFl) {
+        if (flUpd.noIssue !== null && flUpd.noIssue !== undefined) fl.noIssue = Boolean(flUpd.noIssue);
+        if (Array.isArray(flUpd.addTeams) && flUpd.addTeams.length) {
+          const cur = getFloorTeams(fl).slice();
+          flUpd.addTeams.forEach(t => {
+            const cleanT = String(t).trim().toUpperCase();
+            if (cleanT && !cur.includes(cleanT)) cur.push(cleanT);
+          });
+          fl.activeTeams = cur;
+        }
+      }
+    });
+  });
+
+  const g = pendingAiResult.globalUpdates || {};
+  if (g.elec !== null && g.elec !== undefined) {
+    elecData = { status: Boolean(g.elec), updateTime: g.elec ? timeStr : '', updateBy: g.elec ? currentRole : '' };
+    updateUtilityButtons();
+  }
+  if (g.gas !== null && g.gas !== undefined) {
+    gasData = { status: Boolean(g.gas), updateTime: g.gas ? timeStr : '', updateBy: g.gas ? currentRole : '' };
+    updateUtilityButtons();
+  }
+  if (g.stamp && ['oin', 'chojin', 'wanjin'].includes(g.stamp)) {
+    timeRecords[g.stamp] = timeStr;
+    renderTimeButtons();
+  }
+  if (Array.isArray(g.addStandbyTeams) && g.addStandbyTeams.length) {
+    g.addStandbyTeams.forEach(t => {
+      const cleanT = String(t).trim().toUpperCase();
+      if (cleanT && !standbyTeams.includes(cleanT)) standbyTeams.push(cleanT);
+    });
+    updateStandbyUI();
+  }
+
+  saveState();
+  render();
+  writeLog('AI 음성 입력', pendingAiResult.summary || document.getElementById('voiceTranscript').value.trim());
+
+  document.getElementById('voiceTranscript').value = '';
+  closeVoiceModal();
+
+  if (notFoundUnits.length > 0) {
+    alert(`✅ 현황판 반영 완료!\n(참고: 현재 표에 없는 호수 제외됨 - ${notFoundUnits.join(', ')})`);
+  }
+}
+  
 </script>
 </body>
 </html>
