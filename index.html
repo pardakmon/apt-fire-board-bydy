@@ -3566,11 +3566,20 @@ ${inputSection}
    - 오전에 "오전 9시 5분"이면 "09:05", 오후에 "오후 2시 10분"이면 "14:10"으로 변환하세요. 시간이 언급되지 않았으면 반드시 null로 두세요.
    - 전기차단/가스차단 시간이 언급되면 elec 또는 gas도 함께 true로 설정하세요.
 8. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 정리하세요.
+9. 층수나 세대수(호수 라인) 증감 요청이 있으면 [현재 건물 구조]를 기준으로 계산해 layoutUpdates에 양의 정수로 넣으세요. (예: 현재 12층인데 "2층 늘려줘"/"14층까지 올려줘" -> addFloorsAbove: 2, "맨 위층 빼줘" -> removeFloorsAbove: 1, "지하 1층 추가" -> addFloorsBelow: 1, "맨 아래층 삭제" -> removeFloorsBelow: 1, 현재 4세대인데 "6세대로 늘려줘"/"세대 2개 추가" -> addUnitColumns: 2, "마지막 세대 줄여줘" -> removeUnitColumns: 1). 언급 없으면 모두 null로 두세요.
 
 [출력 JSON 스키마]
 {
   "transcript": "음성을 받아적은 한국어 원문 (텍스트 입력이면 원문 그대로)",
   "summary": "변경 사항 한 줄 요약 (한국어)",
+  "layoutUpdates": {
+    "addFloorsAbove": 숫자 또는 null,
+    "removeFloorsAbove": 숫자 또는 null,
+    "addFloorsBelow": 숫자 또는 null,
+    "removeFloorsBelow": 숫자 또는 null,
+    "addUnitColumns": 숫자 또는 null,
+    "removeUnitColumns": 숫자 또는 null
+  },
   "unitUpdates": [
     {
       "unitNo": "502",
@@ -3646,6 +3655,14 @@ ${inputSection}
 
 function renderAiPreview(data) {
   const lines = [];
+
+  const lu = data.layoutUpdates || {};
+  if (lu.addFloorsAbove > 0) lines.push(`• 🏢 <b>위로(지상) ${lu.addFloorsAbove}개 층 추가</b>`);
+  if (lu.removeFloorsAbove > 0) lines.push(`• <span style="color:#dc2626; font-weight:800;">🗑️ 맨 위 ${lu.removeFloorsAbove}개 층 삭제</span>`);
+  if (lu.addFloorsBelow > 0) lines.push(`• 🏢 <b>아래(지하) ${lu.addFloorsBelow}개 층 추가</b>`);
+  if (lu.removeFloorsBelow > 0) lines.push(`• <span style="color:#dc2626; font-weight:800;">🗑️ 맨 아래 ${lu.removeFloorsBelow}개 층 삭제</span>`);
+  if (lu.addUnitColumns > 0) lines.push(`• 🚪 <b>세대(호수 라인) ${lu.addUnitColumns}개 추가</b>`);
+  if (lu.removeUnitColumns > 0) lines.push(`• <span style="color:#dc2626; font-weight:800;">🗑️ 마지막 세대(호수 라인) ${lu.removeUnitColumns}개 삭제</span>`);
 
   (data.unitUpdates || []).forEach(u => {
     const tags = [];
@@ -3723,9 +3740,102 @@ function appendUniqueNote(oldVal, newVal) {
 function applyVoiceUpdates() {
   if (!pendingAiResult || isReadOnly) return;
 
-  const now = new Date();
+const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const notFoundUnits = [];
+
+  // 층수·세대수 증감 먼저 반영 (새로 생긴 층/호실도 이어지는 unitUpdates에서 바로 수정 가능)
+  const lu = pendingAiResult.layoutUpdates || {};
+  if (floors.length > 0) {
+    let layoutChanged = false;
+    const addAbove = Math.max(0, parseInt(lu.addFloorsAbove, 10) || 0);
+    const remAbove = Math.max(0, parseInt(lu.removeFloorsAbove, 10) || 0);
+    const addBelow = Math.max(0, parseInt(lu.addFloorsBelow, 10) || 0);
+    const remBelow = Math.max(0, parseInt(lu.removeFloorsBelow, 10) || 0);
+    const addCols = Math.max(0, parseInt(lu.addUnitColumns, 10) || 0);
+    const remCols = Math.max(0, parseInt(lu.removeUnitColumns, 10) || 0);
+    const skipOption = document.getElementById('skip4Floor').value;
+
+    const getSortedCols = () => {
+      const s = new Set();
+      floors[0].units.forEach(u => s.add(getUnitSuffix(u.no, floors[0].floor)));
+      return Array.from(s).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    };
+
+    for (let k = 0; k < addAbove; k++) {
+      let topNum = floors[0].floor === 'F' ? 4 : parseInt(floors[0].floor, 10);
+      if (isNaN(topNum)) topNum = floors.length;
+      let nextNum = topNum + 1;
+      if (nextNum === 0) nextNum = 1;
+      let floorName = (nextNum === 4 && skipOption === 'f_floor') ? 'F' : String(nextNum);
+      const floorPrefix = getFloorPrefix(floorName);
+      floors.unshift({
+        floor: floorName, noIssue: false, activeTeams: [],
+        units: getSortedCols().map(suf => ({ no: floorPrefix + suf, isLocked: false, clearCount: 0, evacCount: 0, rescueCount: 0, origin: false, spread: false, evacDetails: [], rescueDetails: [] }))
+      });
+      layoutChanged = true;
+    }
+
+    for (let k = 0; k < remAbove && floors.length > 1; k++) {
+      floors.shift();
+      layoutChanged = true;
+    }
+
+    for (let k = 0; k < addBelow; k++) {
+      let botNum = floors[floors.length - 1].floor === 'F' ? 4 : parseInt(floors[floors.length - 1].floor, 10);
+      if (isNaN(botNum)) botNum = 1;
+      let nextNum = botNum - 1;
+      if (nextNum === 0) nextNum = -1;
+      let floorName = (nextNum === 4 && skipOption === 'f_floor') ? 'F' : String(nextNum);
+      const floorPrefix = getFloorPrefix(floorName);
+      floors.push({
+        floor: floorName, noIssue: false, activeTeams: [],
+        units: getSortedCols().map(suf => ({ no: floorPrefix + suf, isLocked: false, clearCount: 0, evacCount: 0, rescueCount: 0, origin: false, spread: false, evacDetails: [], rescueDetails: [] }))
+      });
+      layoutChanged = true;
+    }
+
+    for (let k = 0; k < remBelow && floors.length > 1; k++) {
+      floors.pop();
+      layoutChanged = true;
+    }
+
+    for (let k = 0; k < addCols; k++) {
+      const suffixSet = new Set();
+      floors.forEach(fl => fl.units.forEach(u => suffixSet.add(getUnitSuffix(u.no, fl.floor))));
+      let maxNum = 0, suffixLen = 2;
+      suffixSet.forEach(suf => {
+        const cleanSuf = suf.replace(/\u200B/g, '');
+        const num = parseInt(cleanSuf, 10);
+        if (!isNaN(num) && num > maxNum) maxNum = num;
+        if (cleanSuf.length > suffixLen) suffixLen = cleanSuf.length;
+      });
+      const nextSuf = String(maxNum + 1).padStart(suffixLen, '0');
+      floors.forEach(fl => {
+        const floorPrefix = getFloorPrefix(fl.floor);
+        fl.units.push({ no: floorPrefix + nextSuf, isLocked: false, clearCount: 0, evacCount: 0, rescueCount: 0, origin: false, spread: false, evacDetails: [], rescueDetails: [] });
+      });
+      layoutChanged = true;
+    }
+
+    for (let k = 0; k < remCols; k++) {
+      if (floors.some(fl => (fl.units || []).length <= 1)) break;
+      floors.forEach(fl => { if (fl.units.length > 1) fl.units.pop(); });
+      layoutChanged = true;
+    }
+
+    if (layoutChanged) {
+      const topVal = floors[0].floor === 'F' ? 4 : parseInt(floors[0].floor, 10);
+      const botVal = floors[floors.length - 1].floor === 'F' ? 4 : parseInt(floors[floors.length - 1].floor, 10);
+      if (!isNaN(topVal)) document.getElementById('topFloor').value = topVal;
+      if (!isNaN(botVal)) document.getElementById('botFloor').value = botVal;
+      const newPattern = (floors[0].units || []).map(u => getUnitSuffix(u.no, floors[0].floor).replace(/\u200B/g, ''));
+      if (newPattern.length > 0) {
+        document.getElementById('unitPattern').value = newPattern.join(',');
+        document.getElementById('unitsCount').value = newPattern.length;
+      }
+    }
+  }
 
   (pendingAiResult.unitUpdates || []).forEach(upd => {
     const targetNo = String(upd.unitNo || '').replace(/호/g, '').replace(/\u200B/g, '').trim();
