@@ -3567,6 +3567,9 @@ ${inputSection}
    - 전기차단/가스차단 시간이 언급되면 elec 또는 gas도 함께 true로 설정하세요.
 8. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 정리하세요.
 9. 층수나 세대수(호수 라인) 증감 요청이 있으면 [현재 건물 구조]를 기준으로 계산해 layoutUpdates에 양의 정수로 넣으세요. (예: 현재 12층인데 "2층 늘려줘"/"14층까지 올려줘" -> addFloorsAbove: 2, "맨 위층 빼줘" -> removeFloorsAbove: 1, "지하 1층 추가" -> addFloorsBelow: 1, "맨 아래층 삭제" -> removeFloorsBelow: 1, 현재 4세대인데 "6세대로 늘려줘"/"세대 2개 추가" -> addUnitColumns: 2, "마지막 세대 줄여줘" -> removeUnitColumns: 1). 언급 없으면 모두 null로 두세요.
+10. 건물명 변경 요청은 globalUpdates.bldgName에, 신고접수일시 변경 요청은 globalUpdates.dispatchTime("YYYY-MM-DD HH:MM" 또는 시간만 말한 경우 "HH:MM")에 넣으세요.
+11. 층 이름 변경(예: "12층을 옥상으로 바꿔줘")은 해당 floorUpdates의 renameTo에 새 이름을 넣고, 특정 층 호수 개별 수정(예: "1층 호수를 01, 02, 계단실로 바꿔줘")은 setUnits 배열에 뒤 2자리 또는 명칭(["01","02","계단실"])을 넣으세요.
+12. 투입대/직전대기 철수·해제 요청은 floorUpdates.removeTeams(또는 전체 비우기 clearTeams: true)와 globalUpdates.removeStandbyTeams(또는 전체 비우기 clearStandbyTeams: true)에 넣으세요.
 
 [출력 JSON 스키마]
 {
@@ -3599,11 +3602,17 @@ ${inputSection}
   "floorUpdates": [
     {
       "floor": "5",
+      "renameTo": "옥상 또는 null",
+      "setUnits": ["01", "02", "계단실"],
       "noIssue": true/false/null,
-      "addTeams": ["영등포P"]
+      "addTeams": ["영등포P"],
+      "removeTeams": ["영등포P"],
+      "clearTeams": true/false/null
     }
   ],
   "globalUpdates": {
+    "bldgName": "OO아파트 101동 또는 null",
+    "dispatchTime": "YYYY-MM-DD HH:MM 또는 HH:MM 또는 null",
     "elec": true/false/null,
     "elecTime": "HH:MM 또는 null",
     "gas": true/false/null,
@@ -3612,7 +3621,9 @@ ${inputSection}
     "oinTime": "HH:MM 또는 null",
     "chojinTime": "HH:MM 또는 null",
     "wanjinTime": "HH:MM 또는 null",
-    "addStandbyTeams": ["구로R"]
+    "addStandbyTeams": ["구로R"],
+    "removeStandbyTeams": ["구로R"],
+    "clearStandbyTeams": true/false/null
   },
   "fieldNotesUpdates": {
     "addStatements": ["진술 내용"],
@@ -3684,13 +3695,19 @@ function renderAiPreview(data) {
 
   (data.floorUpdates || []).forEach(fl => {
     const tags = [];
+    if (fl.renameTo) tags.push(`🏷️이름변경(→${escapeHtml(fl.renameTo)})`);
+    if (Array.isArray(fl.setUnits) && fl.setUnits.length) tags.push(`🚪호수수정(${fl.setUnits.map(escapeHtml).join(', ')})`);
     if (fl.noIssue === true) tags.push('✅특이사항 없음');
     if (fl.noIssue === false) tags.push('특이사항 없음 해제');
     if (fl.addTeams?.length) tags.push(`🚒투입대 추가(${fl.addTeams.join(', ')})`);
-    if (tags.length) lines.push(`• <b>${fl.floor}층</b>: ${tags.join(', ')}`);
+    if (fl.removeTeams?.length) tags.push(`<span style="color:#dc2626;">↩️투입대 철수(${fl.removeTeams.join(', ')})</span>`);
+    if (fl.clearTeams === true) tags.push(`<span style="color:#dc2626;">🗑️투입대 전체 비우기</span>`);
+    if (tags.length) lines.push(`• <b>${escapeHtml(fl.floor)}층</b>: ${tags.join(', ')}`);
   });
 
   const g = data.globalUpdates || {};
+  if (g.bldgName) lines.push(`• 🏢 <b>건물명</b>: ${escapeHtml(g.bldgName)}`);
+  if (g.dispatchTime) lines.push(`• 🕒 <b>신고접수일시</b>: ${escapeHtml(g.dispatchTime)}`);
   if (g.elec === true) lines.push(`• ⚡ <b>전기차단 완료</b> (${g.elecTime || '현재 시간'})`);
   if (g.elec === false) lines.push('• ⚡ <b>전기차단 해제</b>');
   if (g.gas === true) lines.push(`• 💨 <b>가스차단 완료</b> (${g.gasTime || '현재 시간'})`);
@@ -3707,6 +3724,12 @@ function renderAiPreview(data) {
   }
   if (g.addStandbyTeams?.length) {
     lines.push(`• 🅿️ <b>직전대기 추가</b>: ${g.addStandbyTeams.join(', ')}`);
+  }
+  if (g.removeStandbyTeams?.length) {
+    lines.push(`• <span style="color:#dc2626;">↩️ <b>직전대기 해제</b>: ${g.removeStandbyTeams.join(', ')}</span>`);
+  }
+  if (g.clearStandbyTeams === true) {
+    lines.push(`• <span style="color:#dc2626;">🗑️ <b>직전대기 전체 비우기</b></span>`);
   }
 
   const fn = data.fieldNotesUpdates || {};
@@ -3837,6 +3860,66 @@ const now = new Date();
     }
   }
 
+  (pendingAiResult.floorUpdates || []).forEach(flUpd => {
+    const targetFl = String(flUpd.floor || '').replace(/층/g, '').trim();
+    floors.forEach(fl => {
+      if (String(fl.floor).replace(/층/g, '').trim() === targetFl) {
+        // 1) 층 이름 변경 (예: 12층 -> 옥상)
+        if (flUpd.renameTo && String(flUpd.renameTo).trim()) {
+          const oldName = String(fl.floor);
+          const oldPrefix = getFloorPrefix(oldName);
+          const newName = String(flUpd.renameTo).trim();
+          fl.floor = newName;
+          const newPrefix = getFloorPrefix(newName);
+          (fl.units || []).forEach(u => {
+            if (u.no.startsWith(oldPrefix)) u.no = newPrefix + u.no.slice(oldPrefix.length);
+            else if (u.no.startsWith(oldName)) u.no = newPrefix + u.no.slice(oldName.length);
+          });
+        }
+
+        // 2) 특정 층 호수 개별 수정 (예: 01, 02, 계단실)
+        if (Array.isArray(flUpd.setUnits) && flUpd.setUnits.length) {
+          const fPrefix = getFloorPrefix(String(fl.floor));
+          const patternRaw = flUpd.setUnits.map(s => {
+            let clean = String(s || '').replace(/호/g, '').trim();
+            if (clean.startsWith(fPrefix) && clean.length > fPrefix.length && /^\d+$/.test(clean)) {
+              clean = clean.slice(fPrefix.length);
+            }
+            return clean;
+          }).filter(Boolean);
+          const pattern = [];
+          const occ_e = {};
+          patternRaw.forEach(s => { occ_e[s] = (occ_e[s] || 0) + 1; pattern.push(s + '\u200B'.repeat(occ_e[s] - 1)); });
+          const oldByNo = {};
+          (fl.units || []).forEach(u => { oldByNo[u.no] = u; });
+          fl.units = pattern.map(suf => {
+            const no = fPrefix + suf;
+            return oldByNo[no] || { no, isLocked: false, clearCount: 0, evacCount: 0, rescueCount: 0, origin: false, spread: false, evacDetails: [], rescueDetails: [] };
+          });
+        }
+
+        // 3) 특이사항 없음 & 투입대 추가/철수/비우기
+        if (flUpd.noIssue !== null && flUpd.noIssue !== undefined) fl.noIssue = Boolean(flUpd.noIssue);
+        if (flUpd.clearTeams === true) {
+          fl.activeTeams = [];
+        } else {
+          let cur = getFloorTeams(fl).slice();
+          if (Array.isArray(flUpd.addTeams) && flUpd.addTeams.length) {
+            flUpd.addTeams.forEach(t => {
+              const cleanT = String(t).trim().toUpperCase();
+              if (cleanT && !cur.includes(cleanT)) cur.push(cleanT);
+            });
+          }
+          if (Array.isArray(flUpd.removeTeams) && flUpd.removeTeams.length) {
+            const remSet = flUpd.removeTeams.map(t => String(t).trim().toUpperCase());
+            cur = cur.filter(t => !remSet.includes(String(t).trim().toUpperCase()));
+          }
+          fl.activeTeams = cur;
+        }
+      }
+    });
+  });
+
   (pendingAiResult.unitUpdates || []).forEach(upd => {
     const targetNo = String(upd.unitNo || '').replace(/호/g, '').replace(/\u200B/g, '').trim();
     let matched = false;
@@ -3874,25 +3957,22 @@ const now = new Date();
     if (!matched && targetNo) notFoundUnits.push(targetNo + '호');
   });
 
-  (pendingAiResult.floorUpdates || []).forEach(flUpd => {
-    const targetFl = String(flUpd.floor || '').replace(/층/g, '').trim();
-    floors.forEach(fl => {
-      if (String(fl.floor).replace(/층/g, '').trim() === targetFl) {
-        if (flUpd.noIssue !== null && flUpd.noIssue !== undefined) fl.noIssue = Boolean(flUpd.noIssue);
-        if (Array.isArray(flUpd.addTeams) && flUpd.addTeams.length) {
-          const cur = getFloorTeams(fl).slice();
-          flUpd.addTeams.forEach(t => {
-            const cleanT = String(t).trim().toUpperCase();
-            if (cleanT && !cur.includes(cleanT)) cur.push(cleanT);
-          });
-          fl.activeTeams = cur;
-        }
-      }
-    });
-  });
-
   const g = pendingAiResult.globalUpdates || {};
   const validTimeOr = (t) => (/^\d{2}:\d{2}$/.test(String(t || '').trim()) ? String(t).trim() : timeStr);
+
+  if (g.bldgName) {
+    document.getElementById('bldgName').value = String(g.bldgName).trim();
+  }
+  if (g.dispatchTime) {
+    const rawDt = String(g.dispatchTime).trim();
+    const dtEl = document.getElementById('dispatchTime');
+    if (/^\d{2}:\d{2}$/.test(rawDt)) {
+      const curDate = (dtEl.value || getDefaultTimeStr()).slice(0, 10);
+      dtEl.value = `${curDate} ${rawDt}`;
+    } else {
+      dtEl.value = rawDt;
+    }
+  }
 
   if (g.elec !== null && g.elec !== undefined) {
     elecData = { status: Boolean(g.elec), updateTime: g.elec ? validTimeOr(g.elecTime) : '', updateBy: g.elec ? currentRole : '' };
@@ -3928,6 +4008,14 @@ const now = new Date();
       const cleanT = String(t).trim().toUpperCase();
       if (cleanT && !standbyTeams.includes(cleanT)) standbyTeams.push(cleanT);
     });
+    updateStandbyUI();
+  }
+  if (g.clearStandbyTeams === true) {
+    standbyTeams = [];
+    updateStandbyUI();
+  } else if (Array.isArray(g.removeStandbyTeams) && g.removeStandbyTeams.length) {
+    const remSet = g.removeStandbyTeams.map(t => String(t).trim().toUpperCase());
+    standbyTeams = standbyTeams.filter(t => !remSet.includes(String(t).trim().toUpperCase()));
     updateStandbyUI();
   }
 
