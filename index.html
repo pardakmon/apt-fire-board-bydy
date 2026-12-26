@@ -3591,6 +3591,8 @@ ${inputSection}
 3. floor는 "층"을 뺀 층 이름(예: "5", "F", "옥상")으로 적으세요.
 4. soot는 그을음/연기 피해가 언급된 경우: 경미·약간·단순 그을음이면 "light", 심함·전면·진한 그을음이면 "heavy", 그을음 없음/해제면 "none", 언급 없으면 null.
 5. fireMemo는 특정 호실의 발화 원점, 연소 패턴(V패턴, 탄화, 용융흔), 확산 경로(창호, 배관, 복도 등) 같은 감식 메모가 언급된 경우 간결하게 요약하세요.
+   - 세대별 메모 삭제 요청(예: "502호 감식 메모 지워줘", "502호 대피 메모 비워줘", "502호 구조 메모 삭제")은 clearFireMemo / clearEvacDetails / clearRescueDetails를 true로 설정하세요.
+   - 기존 세대별 메모에 이어 붙이지 말고 새 내용으로 교체/수정하라는 요청(예: "502호 구조 메모 성모병원으로 바꿔줘")은 replaceFireMemo / replaceEvacDetails / replaceRescueDetails를 true로 설정하세요.
 6. fieldNotesUpdates에는 사진에 남지 않는 현장 휘발성 정보를 분류해 담으세요:
    - addStatements: 관계인·목격자·신고자·관리인의 진술 내용 배열
    - openingState: 최초 도착 시 현관문 시정(잠김)·창문 개폐·유리 파손 상태
@@ -3598,10 +3600,13 @@ ${inputSection}
    - sensoryNotes: 특이 냄새(유류, 플라스틱, 전기 탄내), 연기 색깔, 차단기 트립·가연물 상태
    - weather: 현장 날씨·기온·바람 등 기상 메모
    - etcNotes: 민간인 초기진화, 의소대·경찰·한전 등 유관기관 참석, 기타 특이사항
+   - clearFields: 기존 내용을 비우거나 삭제하라고 말한 항목명 배열 (허용값: "statements", "openingState", "fireFacilities", "sensoryNotes", "weather", "etcNotes"). 없으면 [].
+   - replaceFields: 기존 내용 뒤에 이어 붙이지 말고 새 내용으로 덮어쓰라(수정·변경·교체)고 말한 항목명 배열 (허용값: "statements", "openingState", "fireFacilities", "sensoryNotes", "weather", "etcNotes"). 없으면 [].
 7. stamp는 시간 지정 없이 "오인/초진/완진"만 말했을 때 각각 "oin", "chojin", "wanjin"으로 적고, 해당 없으면 null로 하세요.
    - 만약 "오인 13시 40분", "초진 오후 2시 5분", "완진 14:20", "전기차단 13시 35분", "가스차단 13시 42분"처럼 시간이 함께 언급되면 24시간제 "HH:MM" 형식 문자열로 각 시간 필드(oinTime, chojinTime, wanjinTime, elecTime, gasTime)에 넣으세요.
    - 오전에 "오전 9시 5분"이면 "09:05", 오후에 "오후 2시 10분"이면 "14:10"으로 변환하세요. 시간이 언급되지 않았으면 반드시 null로 두세요.
    - 전기차단/가스차단 시간이 언급되면 elec 또는 gas도 함께 true로 설정하세요.
+   - 오인/초진/완진 시간 삭제·취소 요청(예: "초진 시간 지워줘", "완진 취소")은 globalUpdates.clearStamps 배열에 해당 값("oin", "chojin", "wanjin")을 넣으세요. 없으면 [].
 8. 소방대 명칭은 현장에서 쓰는 표기(예: 영등포P, 영등포R, 구로R, 여의도1A 등)로 정리하세요.
 9. 층수나 세대수(호수 라인) 증감 요청이 있으면 [현재 건물 구조]를 기준으로 계산해 layoutUpdates에 양의 정수로 넣으세요. (예: 현재 12층인데 "2층 늘려줘"/"14층까지 올려줘" -> addFloorsAbove: 2, "맨 위층 빼줘" -> removeFloorsAbove: 1, "지하 1층 추가" -> addFloorsBelow: 1, "맨 아래층 삭제" -> removeFloorsBelow: 1, 현재 4세대인데 "6세대로 늘려줘"/"세대 2개 추가" -> addUnitColumns: 2, "마지막 세대 줄여줘" -> removeUnitColumns: 1). 언급 없으면 모두 null로 두세요.
 10. 건물명 변경 요청은 globalUpdates.bldgName에, 신고접수일시 변경 요청은 globalUpdates.dispatchTime("YYYY-MM-DD HH:MM" 또는 시간만 말한 경우 "HH:MM")에 넣으세요.
@@ -3627,13 +3632,19 @@ ${inputSection}
       "spread": true/false/null,
       "soot": "none" | "light" | "heavy" | null,
       "fireMemo": "감식/연소 메모 문자열 또는 null",
+      "clearFireMemo": false,
+      "replaceFireMemo": false,
       "isLocked": true/false/null,
       "isSearchCompleted": true/false/null,
       "clearCount": 숫자 또는 null,
       "evacCount": 숫자 또는 null,
       "rescueCount": 숫자 또는 null,
       "evacDetails": ["메모"],
-      "rescueDetails": ["메모"]
+      "clearEvacDetails": false,
+      "replaceEvacDetails": false,
+      "rescueDetails": ["메모"],
+      "clearRescueDetails": false,
+      "replaceRescueDetails": false
     }
   ],
   "floorUpdates": [
@@ -3658,6 +3669,7 @@ ${inputSection}
     "oinTime": "HH:MM 또는 null",
     "chojinTime": "HH:MM 또는 null",
     "wanjinTime": "HH:MM 또는 null",
+    "clearStamps": [],
     "addStandbyTeams": ["구로R"],
     "removeStandbyTeams": ["구로R"],
     "clearStandbyTeams": true/false/null
@@ -3668,7 +3680,9 @@ ${inputSection}
     "fireFacilities": "문자열 또는 null",
     "sensoryNotes": "문자열 또는 null",
     "weather": "문자열 또는 null",
-    "etcNotes": "문자열 또는 null"
+    "etcNotes": "문자열 또는 null",
+    "clearFields": [],
+    "replaceFields": []
   }
 }`;
 
@@ -3715,19 +3729,26 @@ function renderAiPreview(data) {
   (data.unitUpdates || []).forEach(u => {
     const tags = [];
     if (u.origin === true) tags.push('🔥발화지점');
+    if (u.origin === false) tags.push('<span style="color:#dc2626;">발화지점 해제</span>');
     if (u.spread === true) tags.push('💥연소확대');
+    if (u.spread === false) tags.push('<span style="color:#dc2626;">연소확대 해제</span>');
     if (u.soot === 'heavy') tags.push('💨그을음(심함)');
     if (u.soot === 'light') tags.push('💨그을음(경미)');
     if (u.soot === 'none') tags.push('그을음 해제');
-    if (u.fireMemo) tags.push(`🔍감식메모(${escapeHtml(u.fireMemo)})`);
+    if (u.clearFireMemo === true) tags.push('<span style="color:#dc2626;">🗑️감식메모 비우기</span>');
+    if (u.fireMemo) tags.push(`🔍감식메모${u.replaceFireMemo ? '(덮어쓰기)' : ''}(${escapeHtml(u.fireMemo)})`);
     if (u.isLocked === true) tags.push('🔒문잠김');
+    if (u.isLocked === false) tags.push('<span style="color:#dc2626;">문잠김 해제</span>');
     if (u.isSearchCompleted === true) tags.push('✅인명검색완료');
+    if (u.isSearchCompleted === false) tags.push('<span style="color:#dc2626;">인명검색완료 해제</span>');
     if (u.clearCount != null) tags.push(`🏠자택대기 ${u.clearCount}명`);
     if (u.evacCount != null) tags.push(`🏃자력대피 ${u.evacCount}명`);
     if (u.rescueCount != null) tags.push(`🚁구조 ${u.rescueCount}명`);
-    if (u.evacDetails?.length) tags.push(`대피메모(${u.evacDetails.join(', ')})`);
-    if (u.rescueDetails?.length) tags.push(`구조메모(${u.rescueDetails.join(', ')})`);
-    if (tags.length) lines.push(`• <b>${u.unitNo}호</b>: ${tags.join(', ')}`);
+    if (u.clearEvacDetails === true) tags.push('<span style="color:#dc2626;">🗑️대피메모 비우기</span>');
+    if (u.evacDetails?.length) tags.push(`대피메모${u.replaceEvacDetails ? '(덮어쓰기)' : ''}(${u.evacDetails.map(escapeHtml).join(', ')})`);
+    if (u.clearRescueDetails === true) tags.push('<span style="color:#dc2626;">🗑️구조메모 비우기</span>');
+    if (u.rescueDetails?.length) tags.push(`구조메모${u.replaceRescueDetails ? '(덮어쓰기)' : ''}(${u.rescueDetails.map(escapeHtml).join(', ')})`);
+    if (tags.length) lines.push(`• <b>${escapeHtml(u.unitNo)}호</b>: ${tags.join(', ')}`);
   });
 
   (data.floorUpdates || []).forEach(fl => {
@@ -3743,17 +3764,20 @@ function renderAiPreview(data) {
   });
 
   const g = data.globalUpdates || {};
+  const mapLabel = { oin: '오인', chojin: '초진', wanjin: '완진' };
   if (g.bldgName) lines.push(`• 🏢 <b>건물명</b>: ${escapeHtml(g.bldgName)}`);
   if (g.dispatchTime) lines.push(`• 🕒 <b>신고접수일시</b>: ${escapeHtml(g.dispatchTime)}`);
   if (g.elec === true) lines.push(`• ⚡ <b>전기차단 완료</b> (${g.elecTime || '현재 시간'})`);
   if (g.elec === false) lines.push('• ⚡ <b>전기차단 해제</b>');
   if (g.gas === true) lines.push(`• 💨 <b>가스차단 완료</b> (${g.gasTime || '현재 시간'})`);
   if (g.gas === false) lines.push('• 💨 <b>가스차단 해제</b>');
+  (Array.isArray(g.clearStamps) ? g.clearStamps : []).forEach(st => {
+    if (mapLabel[st]) lines.push(`• <span style="color:#dc2626; font-weight:800;">🗑️ ${mapLabel[st]} 시간 삭제</span>`);
+  });
   if (g.oinTime) lines.push(`• ⏱️ <b>오인</b> (${g.oinTime})`);
   if (g.chojinTime) lines.push(`• ⏱️ <b>초진</b> (${g.chojinTime})`);
   if (g.wanjinTime) lines.push(`• ⏱️ <b>완진</b> (${g.wanjinTime})`);
   if (g.stamp) {
-    const mapLabel = { oin: '오인', chojin: '초진', wanjin: '완진' };
     const hasSpecific = (g.stamp === 'oin' && g.oinTime) || (g.stamp === 'chojin' && g.chojinTime) || (g.stamp === 'wanjin' && g.wanjinTime);
     if (!hasSpecific) {
       lines.push(`• ⏱️ <b>${mapLabel[g.stamp] || g.stamp}</b> (현재 시간 기록)`);
@@ -3770,14 +3794,31 @@ function renderAiPreview(data) {
   }
 
   const fn = data.fieldNotesUpdates || {};
+  const fnLabelMap = {
+    statements: '관계자 진술',
+    openingState: '개구부 상태',
+    fireFacilities: '소방시설',
+    sensoryNotes: '냄새·연기·설비',
+    weather: '기상 메모',
+    etcNotes: '기타 특이'
+  };
+  const fnClear = Array.isArray(fn.clearFields) ? fn.clearFields : [];
+  const fnReplace = Array.isArray(fn.replaceFields) ? fn.replaceFields : [];
+  const modeTag = (key) => fnReplace.includes(key) ? ' <span style="color:#0284c7; font-size:11px;">(덮어쓰기)</span>' : '';
+
+  fnClear.forEach(k => {
+    if (fnLabelMap[k]) {
+      lines.push(`• <span style="color:#dc2626; font-weight:800;">🗑️ ${fnLabelMap[k]} 비우기</span>`);
+    }
+  });
   if (Array.isArray(fn.addStatements) && fn.addStatements.length) {
-    fn.addStatements.forEach(s => lines.push(`• 🗣️ <b>관계자 진술</b>: ${escapeHtml(s)}`));
+    fn.addStatements.forEach(s => lines.push(`• 🗣️ <b>관계자 진술</b>${modeTag('statements')}: ${escapeHtml(s)}`));
   }
-  if (fn.openingState) lines.push(`• 🚪 <b>개구부 상태</b>: ${escapeHtml(fn.openingState)}`);
-  if (fn.fireFacilities) lines.push(`• 🔔 <b>소방시설</b>: ${escapeHtml(fn.fireFacilities)}`);
-  if (fn.sensoryNotes) lines.push(`• 👃 <b>냄새·연기·설비</b>: ${escapeHtml(fn.sensoryNotes)}`);
-  if (fn.weather) lines.push(`• 🌤️ <b>기상 메모</b>: ${escapeHtml(fn.weather)}`);
-  if (fn.etcNotes) lines.push(`• 📌 <b>기타 특이</b>: ${escapeHtml(fn.etcNotes)}`);
+  if (fn.openingState) lines.push(`• 🚪 <b>개구부 상태</b>${modeTag('openingState')}: ${escapeHtml(fn.openingState)}`);
+  if (fn.fireFacilities) lines.push(`• 🔔 <b>소방시설</b>${modeTag('fireFacilities')}: ${escapeHtml(fn.fireFacilities)}`);
+  if (fn.sensoryNotes) lines.push(`• 👃 <b>냄새·연기·설비</b>${modeTag('sensoryNotes')}: ${escapeHtml(fn.sensoryNotes)}`);
+  if (fn.weather) lines.push(`• 🌤️ <b>기상 메모</b>${modeTag('weather')}: ${escapeHtml(fn.weather)}`);
+  if (fn.etcNotes) lines.push(`• 📌 <b>기타 특이</b>${modeTag('etcNotes')}: ${escapeHtml(fn.etcNotes)}`);
 
   const contentEl = document.getElementById('aiPreviewContent');
   if (lines.length === 0) {
@@ -3969,20 +4010,36 @@ const now = new Date();
           if (upd.origin !== null && upd.origin !== undefined) u.origin = Boolean(upd.origin);
           if (upd.spread !== null && upd.spread !== undefined) u.spread = Boolean(upd.spread);
           if (upd.soot && ['none', 'light', 'heavy'].includes(upd.soot)) u.soot = upd.soot;
-          if (upd.fireMemo) u.fireMemo = appendUniqueNote(u.fireMemo, upd.fireMemo);
+          if (upd.clearFireMemo === true) u.fireMemo = '';
+          if (upd.fireMemo) {
+            const cleanMemo = String(upd.fireMemo).trim();
+            u.fireMemo = upd.replaceFireMemo === true ? cleanMemo : appendUniqueNote(u.fireMemo, cleanMemo);
+          }
           if (upd.isLocked !== null && upd.isLocked !== undefined) u.isLocked = Boolean(upd.isLocked);
           if (upd.isSearchCompleted !== null && upd.isSearchCompleted !== undefined) u.isSearchCompleted = Boolean(upd.isSearchCompleted);
           if (upd.clearCount !== null && upd.clearCount !== undefined) u.clearCount = Math.max(0, parseInt(upd.clearCount) || 0);
           if (upd.evacCount !== null && upd.evacCount !== undefined) u.evacCount = Math.max(0, parseInt(upd.evacCount) || 0);
           if (upd.rescueCount !== null && upd.rescueCount !== undefined) u.rescueCount = Math.max(0, parseInt(upd.rescueCount) || 0);
 
+          if (upd.clearEvacDetails === true) u.evacDetails = [];
           if (Array.isArray(upd.evacDetails) && upd.evacDetails.length) {
-            u.evacDetails = Array.isArray(u.evacDetails) ? u.evacDetails : [];
-            upd.evacDetails.forEach(d => { if (d && !u.evacDetails.includes(d)) u.evacDetails.push(d); });
+            const cleaned = upd.evacDetails.map(d => String(d || '').trim()).filter(Boolean);
+            if (upd.replaceEvacDetails === true) {
+              u.evacDetails = [...new Set(cleaned)];
+            } else {
+              u.evacDetails = Array.isArray(u.evacDetails) ? u.evacDetails : [];
+              cleaned.forEach(d => { if (!u.evacDetails.includes(d)) u.evacDetails.push(d); });
+            }
           }
+          if (upd.clearRescueDetails === true) u.rescueDetails = [];
           if (Array.isArray(upd.rescueDetails) && upd.rescueDetails.length) {
-            u.rescueDetails = Array.isArray(u.rescueDetails) ? u.rescueDetails : [];
-            upd.rescueDetails.forEach(d => { if (d && !u.rescueDetails.includes(d)) u.rescueDetails.push(d); });
+            const cleaned = upd.rescueDetails.map(d => String(d || '').trim()).filter(Boolean);
+            if (upd.replaceRescueDetails === true) {
+              u.rescueDetails = [...new Set(cleaned)];
+            } else {
+              u.rescueDetails = Array.isArray(u.rescueDetails) ? u.rescueDetails : [];
+              cleaned.forEach(d => { if (!u.rescueDetails.includes(d)) u.rescueDetails.push(d); });
+            }
           }
 
           u.lastUpdatedTime = timeStr;
@@ -4021,6 +4078,14 @@ const now = new Date();
   }
 
   let stampUpdated = false;
+  if (Array.isArray(g.clearStamps) && g.clearStamps.length) {
+    g.clearStamps.forEach(st => {
+      if (['oin', 'chojin', 'wanjin'].includes(st)) {
+        timeRecords[st] = '';
+        stampUpdated = true;
+      }
+    });
+  }
   if (g.oinTime && /^\d{2}:\d{2}$/.test(String(g.oinTime).trim())) {
     timeRecords.oin = String(g.oinTime).trim();
     stampUpdated = true;
@@ -4056,22 +4121,34 @@ const now = new Date();
     updateStandbyUI();
   }
 
-  // 휘발성 팩트(fieldNotes) 반영
+  // 휘발성 팩트(fieldNotes) 반영 (비우기 -> 덮어쓰기/이어쓰기 순서)
   const fn = pendingAiResult.fieldNotesUpdates || {};
   fieldNotes = normalizeFieldNotes(fieldNotes);
+  const fnClear = Array.isArray(fn.clearFields) ? fn.clearFields : [];
+  const fnReplace = Array.isArray(fn.replaceFields) ? fn.replaceFields : [];
+
+  fnClear.forEach(k => {
+    if (k === 'statements') fieldNotes.statements = [];
+    else if (Object.prototype.hasOwnProperty.call(fieldNotes, k)) fieldNotes[k] = '';
+  });
+
   if (Array.isArray(fn.addStatements) && fn.addStatements.length) {
-    fn.addStatements.forEach(s => {
-      const cleanS = String(s || '').trim();
-      if (cleanS && !fieldNotes.statements.includes(cleanS)) {
-        fieldNotes.statements.push(cleanS);
-      }
-    });
+    const cleaned = fn.addStatements.map(s => String(s || '').trim()).filter(Boolean);
+    if (fnReplace.includes('statements')) {
+      fieldNotes.statements = [...new Set(cleaned)];
+    } else {
+      cleaned.forEach(cleanS => {
+        if (!fieldNotes.statements.includes(cleanS)) fieldNotes.statements.push(cleanS);
+      });
+    }
   }
-  if (fn.openingState) fieldNotes.openingState = appendUniqueNote(fieldNotes.openingState, fn.openingState);
-  if (fn.fireFacilities) fieldNotes.fireFacilities = appendUniqueNote(fieldNotes.fireFacilities, fn.fireFacilities);
-  if (fn.sensoryNotes) fieldNotes.sensoryNotes = appendUniqueNote(fieldNotes.sensoryNotes, fn.sensoryNotes);
-  if (fn.weather) fieldNotes.weather = appendUniqueNote(fieldNotes.weather, fn.weather);
-  if (fn.etcNotes) fieldNotes.etcNotes = appendUniqueNote(fieldNotes.etcNotes, fn.etcNotes);
+
+  ['openingState', 'fireFacilities', 'sensoryNotes', 'weather', 'etcNotes'].forEach(key => {
+    if (fn[key]) {
+      const val = String(fn[key]).trim();
+      fieldNotes[key] = fnReplace.includes(key) ? val : appendUniqueNote(fieldNotes[key], val);
+    }
+  });
 
   saveState();
   render();
