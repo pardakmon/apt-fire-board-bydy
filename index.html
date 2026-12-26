@@ -863,7 +863,7 @@
       <div class="row" style="margin-top:16px;">
         <button type="button" onclick="generateBoard()">표 생성 (현황판으로 이동)</button>
         <button type="button" class="secondary" id="backToBoardBtn" style="display:none;" onclick="showBoardScreen()">← 현황판으로 돌아가기(재생성 없이)</button>
-        <button type="button" class="secondary" id="btnOpenArchiveSetup" onclick="openArchiveModal()" style="border:1px solid #cbd5e1; font-weight:700;">📚 보고서 보관함</button>
+        <button type="button" class="secondary" id="btnOpenArchiveSetup" onclick="openArchiveModal()" style="display:none; border:1px solid #cbd5e1; font-weight:700;">📚 보고서 보관함</button>
       </div>
     </div>
     <div class="credit-line" onclick="triggerEasterEgg()" style="cursor:pointer; user-select:none; -webkit-user-select:none;">제작 영등포소방서 화재조사 2팀</div>
@@ -1186,6 +1186,43 @@ const db = firebase.database();
 const dbRef = db.ref('apt_evac_board_v1'); 
 const reportsIndexRef = db.ref('apt_reports_index');
 const reportsDetailRef = db.ref('apt_reports_detail');
+const ARCHIVE_OWNER_EMAIL = 'youngbal33@gmail.com';
+const archivePublicRef = db.ref('settings/archivePublic');
+let isArchivePublic = false;
+let isArchiveSettingListening = false;
+
+function canAccessArchive(user = auth.currentUser) {
+  if (isReadOnly || !user) return false;
+  const email = String(user.email || '').trim().toLowerCase();
+  return email === ARCHIVE_OWNER_EMAIL || isArchivePublic === true;
+}
+
+function applyArchiveAccessUI() {
+  const allowed = canAccessArchive();
+  ['btnOpenArchive', 'btnOpenArchiveSetup'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = allowed ? 'inline-block' : 'none';
+  });
+  if (typeof updateReportArchiveBarUI === 'function') {
+    updateReportArchiveBarUI();
+  }
+}
+
+function listenArchivePublicSetting() {
+  if (isArchiveSettingListening) {
+    applyArchiveAccessUI();
+    return;
+  }
+  isArchiveSettingListening = true;
+  archivePublicRef.on('value', snap => {
+    isArchivePublic = snap.val() === true;
+    applyArchiveAccessUI();
+  }, err => {
+    console.warn('보관함 공개 설정 조회 생략:', err);
+    isArchivePublic = false;
+    applyArchiveAccessUI();
+  });
+}
 
 let floors = []; 
 let isInitialLoad = true; 
@@ -1304,8 +1341,8 @@ auth.onAuthStateChanged(user => {
       document.getElementById('btnLoginFromView').style.display = 'none';
       document.getElementById('btnBackToSetup').style.display = 'inline-block';
       document.getElementById('btnResetDB').style.display = 'inline-block';
-      const btnArch = document.getElementById('btnOpenArchive');
-      if (btnArch) btnArch.style.display = 'inline-block';
+      applyArchiveAccessUI();
+      listenArchivePublicSetting();
       const btnVoice = document.getElementById('btnVoiceAI');
       if (btnVoice) btnVoice.style.display = 'flex';
       
@@ -1722,7 +1759,7 @@ async function resetAll(){
   if(isReadOnly) return;
   if(!confirm('현재 현황판 데이터를 모두 지우고 초기화할까요?')) return;
 
-  if (floors.length > 0 && !isCurrentBoardArchived) {
+  if (floors.length > 0 && !isCurrentBoardArchived && canAccessArchive()) {
     const wantBackup = confirm(
       '초기화 전 현재 현황판·타임라인·휘발성 팩트 기록을 [보고서 보관함]에 자동 백업할까요?\n\n' +
       '· 확인: 보관함에 자동 백업 후 초기화\n' +
@@ -4986,7 +5023,7 @@ function updateReportArchiveBarUI() {
   const btnNew = document.getElementById('btnSaveArchiveNew');
   if (!bar) return;
 
-  if (isReadOnly) {
+  if (isReadOnly || !canAccessArchive()) {
     bar.style.display = 'none';
     return;
   }
@@ -5038,6 +5075,7 @@ function makeArchiveId() {
 
 async function saveCurrentReportToArchive(forceNew = false) {
   if (isReadOnly) return alert('👀 관전 모드에서는 보관함에 저장할 수 없습니다.');
+  if (!canAccessArchive()) return alert('🔒 현재 보고서 보관함은 관리자 전용으로 제한되어 있습니다.');
 
   const btn = document.getElementById('btnSaveArchive');
   const origText = btn ? btn.textContent : '';
@@ -5252,6 +5290,9 @@ async function quickArchiveBeforeReset() {
 function openArchiveModal() {
   if (isReadOnly) {
     return alert('👀 관전 모드에서는 보고서 보관함을 열람할 수 없습니다.');
+  }
+  if (!canAccessArchive()) {
+    return alert('🔒 현재 보고서 보관함은 관리자 전용으로 제한되어 있습니다.');
   }
   const ov = document.getElementById('archiveOverlay');
   ov.style.display = 'flex';
