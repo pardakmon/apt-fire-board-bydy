@@ -864,6 +864,7 @@
         <button type="button" onclick="generateBoard()">표 생성 (현황판으로 이동)</button>
         <button type="button" class="secondary" id="backToBoardBtn" style="display:none;" onclick="showBoardScreen()">← 현황판으로 돌아가기(재생성 없이)</button>
         <button type="button" class="secondary" id="btnOpenArchiveSetup" onclick="openArchiveModal()" style="display:none; border:1px solid #cbd5e1; font-weight:700;">📚 보고서 보관함</button>
+        <button type="button" id="btnVoiceSetup" onclick="openVoiceModal()" style="background:linear-gradient(135deg,#2563eb,#7c3aed); color:#fff; font-weight:800;">🎙️ AI 음성으로 표 생성</button>
       </div>
     </div>
     <div class="credit-line" onclick="triggerEasterEgg()" style="cursor:pointer; user-select:none; -webkit-user-select:none;">제작 영등포소방서 화재조사 2팀</div>
@@ -3374,16 +3375,20 @@ function openVoiceModal() {
     alert("👀 관전 모드에서는 AI 음성 입력을 사용할 수 없습니다.");
     return;
   }
-  if (!floors || floors.length === 0) {
-    alert("먼저 현황판 표를 생성해주세요.");
-    return;
-  }
+  const isSetupMode = !floors || floors.length === 0 || document.getElementById('setupScreen').style.display !== 'none';
 
   const savedKey = localStorage.getItem('gemini_api_key') || '';
   const keyInput = document.getElementById('geminiApiKeyInput');
   const keyDetails = document.getElementById('apiKeyDetails');
   if (keyInput) keyInput.value = savedKey;
   if (keyDetails) keyDetails.open = !savedKey;
+
+  const statusEl = document.getElementById('voiceStatusText');
+  if (statusEl) {
+    statusEl.textContent = isSetupMode
+      ? '예: "강서힐스테이트 102동 화재, 15층부터 1층까지 4세대, 4층은 F로 표기해서 표 만들어줘"'
+      : '예: "502호 발화 주방 V패턴, 602호 심한 그을음. 도착 시 현관문 잠김, 수신기 정상 작동. 관계인 진술 외출 전 인덕션 껐음"';
+  }
 
   pendingAiResult = null;
   document.getElementById('aiPreviewBox').style.display = 'none';
@@ -3612,11 +3617,24 @@ ${inputSection}
 10. 건물명 변경 요청은 globalUpdates.bldgName에, 신고접수일시 변경 요청은 globalUpdates.dispatchTime("YYYY-MM-DD HH:MM" 또는 시간만 말한 경우 "HH:MM")에 넣으세요.
 11. 층 이름 변경(예: "12층을 옥상으로 바꿔줘")은 해당 floorUpdates의 renameTo에 새 이름을 넣고, 특정 층 호수 개별 수정(예: "1층 호수를 01, 02, 계단실로 바꿔줘")은 setUnits 배열에 뒤 2자리 또는 명칭(["01","02","계단실"])을 넣으세요.
 12. 투입대/직전대기 철수·해제 요청은 floorUpdates.removeTeams(또는 전체 비우기 clearTeams: true)와 globalUpdates.removeStandbyTeams(또는 전체 비우기 clearStandbyTeams: true)에 넣으세요.
+13. 설정 화면이거나 표 생성·초기 설정을 요청한 경우(예: "OO아파트 101동 화재, 15층~1층 4세대, 4층 F표기, 표 만들어줘") setupUpdates에 값을 채우세요.
+    - skip4Floor는 ["none", "skip", "f_floor"] 중 하나("4층 제외/501호~"->"skip", "F층"->"f_floor", 기본->"none").
+    - unitPattern은 "01,02,03,04" 같은 콤마 구분 문자열(언급 없고 unitsCount만 있으면 생략 가능).
+    - "표 만들어줘/생성해줘/시작해줘" 의도가 있거나 현재 표가 비어 있으면 autoGenerate를 true로 설정하세요.
 
 [출력 JSON 스키마]
 {
   "transcript": "음성을 받아적은 한국어 원문 (텍스트 입력이면 원문 그대로)",
   "summary": "변경 사항 한 줄 요약 (한국어)",
+  "setupUpdates": {
+    "bldgName": "건물명 또는 null",
+    "topFloor": 숫자 또는 null,
+    "botFloor": 숫자 또는 null,
+    "skip4Floor": "none" | "skip" | "f_floor" | null,
+    "unitsCount": 숫자 또는 null,
+    "unitPattern": "01,02,03,04 또는 null",
+    "autoGenerate": true/false
+  },
   "layoutUpdates": {
     "addFloorsAbove": 숫자 또는 null,
     "removeFloorsAbove": 숫자 또는 null,
@@ -3717,6 +3735,18 @@ ${inputSection}
 
 function renderAiPreview(data) {
   const lines = [];
+
+  const su = data.setupUpdates || {};
+  const setupTags = [];
+  if (su.bldgName) setupTags.push(`건물(${escapeHtml(su.bldgName)})`);
+  if (su.topFloor != null || su.botFloor != null) setupTags.push(`층(${su.botFloor ?? '기존'}~${su.topFloor ?? '기존'})`);
+  if (su.skip4Floor === 'skip') setupTags.push('4층 제외');
+  if (su.skip4Floor === 'f_floor') setupTags.push('4층=F');
+  if (su.unitsCount != null) setupTags.push(`${su.unitsCount}세대`);
+  if (su.unitPattern) setupTags.push(`호수(${escapeHtml(su.unitPattern)})`);
+  if (setupTags.length) {
+    lines.push(`• 🏗️ <b>초기 표 설정</b>: ${setupTags.join(', ')}${su.autoGenerate ? ' <b>→ 반영 시 표 자동 생성</b>' : ''}`);
+  }
 
   const lu = data.layoutUpdates || {};
   if (lu.addFloorsAbove > 0) lines.push(`• 🏢 <b>위로(지상) ${lu.addFloorsAbove}개 층 추가</b>`);
@@ -3844,6 +3874,34 @@ function applyVoiceUpdates() {
 const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const notFoundUnits = [];
+
+    const su = pendingAiResult.setupUpdates || {};
+  const hasSetupValues = Boolean(
+    su.bldgName || su.topFloor != null || su.botFloor != null ||
+    su.skip4Floor || su.unitsCount != null || su.unitPattern
+  );
+
+  if (hasSetupValues) {
+    if (su.bldgName) document.getElementById('bldgName').value = String(su.bldgName).trim();
+    if (su.topFloor != null) document.getElementById('topFloor').value = parseInt(su.topFloor, 10);
+    if (su.botFloor != null) document.getElementById('botFloor').value = parseInt(su.botFloor, 10);
+    if (su.skip4Floor && ['none', 'skip', 'f_floor'].includes(su.skip4Floor)) {
+      document.getElementById('skip4Floor').value = su.skip4Floor;
+    }
+    if (su.unitPattern) {
+      document.getElementById('unitPattern').value = String(su.unitPattern).trim();
+      syncUnitsCountFromPattern();
+    } else if (su.unitsCount != null) {
+      const cnt = Math.max(1, parseInt(su.unitsCount, 10) || 1);
+      document.getElementById('unitsCount').value = cnt;
+      const width = cnt > 99 ? 3 : 2;
+      document.getElementById('unitPattern').value = Array.from({ length: cnt }, (_, i) => String(i + 1).padStart(width, '0')).join(',');
+    }
+
+    if (su.autoGenerate === true || floors.length === 0) {
+      generateBoard();
+    }
+  }
 
   // 층수·세대수 증감 먼저 반영 (새로 생긴 층/호실도 이어지는 unitUpdates에서 바로 수정 가능)
   const lu = pendingAiResult.layoutUpdates || {};
