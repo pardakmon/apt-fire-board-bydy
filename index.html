@@ -1901,6 +1901,9 @@ function generateBoard(){
     });
   }
   floors = newFloors;
+  isCurrentBoardArchived = false;
+  currentArchiveId = null;
+  activeArchivedReport = null;
   render();
   saveState(); 
   document.getElementById('backToBoardBtn').style.display='inline-block';
@@ -3392,7 +3395,11 @@ function openVoiceModal() {
 
   pendingAiResult = null;
   document.getElementById('aiPreviewBox').style.display = 'none';
-  document.getElementById('voiceOverlay').style.display = 'flex';
+  const voiceOv = document.getElementById('voiceOverlay');
+  if (voiceOv && voiceOv.parentElement !== document.body) {
+    document.body.appendChild(voiceOv);
+  }
+  voiceOv.style.display = 'flex';
 }
 
 function closeVoiceModal() {
